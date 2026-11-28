@@ -92,7 +92,8 @@ public final class DodgeServer {
         long now = now(player);
         if (now - s.dodgeStart < Config.DODGE_COOLDOWN_TICKS.get() - COOLDOWN_LENIENCY) return;
         if (!player.onGround()) {
-            if (s.airDodges >= Config.AIR_DODGES.get()) return;
+            int limit = Config.AIR_DODGES.get();
+            if (limit >= 0 && s.airDodges >= limit) return;
             s.airDodges++;
         }
         s.dodgeStart = now;

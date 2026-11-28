@@ -18,6 +18,9 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue SPRINT_STOP_DECELERATION;
     public static final ModConfigSpec.DoubleValue SPRINT_TURN_RATE;
     public static final ModConfigSpec.DoubleValue SPRINT_REVERSE_BRAKE;
+    public static final ModConfigSpec.DoubleValue SPRINT_REVERSE_TURN_RATE;
+    public static final ModConfigSpec.DoubleValue ROLL_STEER_RATE;
+    public static final ModConfigSpec.DoubleValue ROLL_STEER_BRAKE;
     public static final ModConfigSpec.DoubleValue MOMENTUM_DECAY;
     public static final ModConfigSpec.DoubleValue MOMENTUM_DECAY_TURNING;
     public static final ModConfigSpec.DoubleValue AIR_ACCELERATION;
@@ -52,8 +55,8 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue FLASH_STOPS_ATTACKS;
 
     static {
-        // Section renamed from "run" so values from older builds don't override the new defaults.
-        BUILDER.push("movement");
+        // Section renamed (run -> movement -> locomotion) so values from older builds don't override the new defaults.
+        BUILDER.push("locomotion");
         RUN_SPEED = BUILDER.comment("Normal run speed in blocks per tick at base movement speed (vanilla walk is about 0.22, sprint about 0.28). Scales with Speed/Slowness effects.")
                 .defineInRange("runSpeed", 0.30, 0.05, 2.0);
         SPRINT_SPEED = BUILDER.comment("Sprint speed in blocks per tick. Sprint starts like vanilla: the sprint key or double-tapping forward.")
@@ -61,17 +64,19 @@ public final class Config {
         GROUND_ACCELERATION = BUILDER.comment("Speed gained per tick on the ground until you reach run or sprint speed.")
                 .defineInRange("groundAcceleration", 0.10, 0.005, 2.0);
         RUN_STOP_DECELERATION = BUILDER.comment("Speed lost per tick when you let go while running. High = stops almost at once.")
-                .defineInRange("runStopDeceleration", 0.12, 0.005, 2.0);
+                .defineInRange("runStopDeceleration", 0.06, 0.005, 2.0);
         SPRINT_STOP_DECELERATION = BUILDER.comment("Speed lost per tick when you let go while sprinting. Lower slides further.")
                 .defineInRange("sprintStopDeceleration", 0.035, 0.005, 2.0);
         SPRINT_TURN_RATE = BUILDER.comment("Degrees per tick a sprint can turn (a normal run turns instantly). Lower carves wider.")
                 .defineInRange("sprintTurnRate", 22.0, 1.0, 180.0);
         SPRINT_REVERSE_BRAKE = BUILDER.comment("Extra speed lost per tick while a sprint turns more than 90 degrees, so a U-turn bites instead of sliding.")
-                .defineInRange("sprintReverseBrake", 0.09, 0.0, 2.0);
+                .defineInRange("sprintReverseBrake", 0.14, 0.0, 2.0);
+        SPRINT_REVERSE_TURN_RATE = BUILDER.comment("Degrees per tick a sprint turns during a U-turn (more than 90 degrees). Higher = tighter U-turn.")
+                .defineInRange("sprintReverseTurnRate", 65.0, 1.0, 180.0);
         MOMENTUM_DECAY = BUILDER.comment("Speed above run/sprint speed (left over from a roll) lost per tick while you keep going the same way.")
-                .defineInRange("momentumDecay", 0.025, 0.0, 2.0);
+                .defineInRange("momentumDecay", 0.05, 0.0, 2.0);
         MOMENTUM_DECAY_TURNING = BUILDER.comment("Speed above run/sprint speed lost per tick when you steer against it. Full value when reversing, scaled down for smaller turns.")
-                .defineInRange("momentumDecayTurning", 0.25, 0.0, 2.0);
+                .defineInRange("momentumDecayTurning", 0.35, 0.0, 2.0);
         AIR_ACCELERATION = BUILDER.comment("Speed gained per tick in the air while holding a direction.")
                 .defineInRange("airAcceleration", 0.03, 0.0, 2.0);
         AIR_DECELERATION = BUILDER.comment("Speed lost per tick in the air with no input.")
@@ -93,20 +98,24 @@ public final class Config {
                 .defineInRange("fallGravity", 0.03, 0.0, 1.0);
         BUILDER.pop();
 
-        // Section renamed from "dodge" so values from older builds don't override the new defaults.
-        BUILDER.push("roll");
+        // Section renamed (dodge -> roll -> dodgeRoll) so values from older builds don't override the new defaults.
+        BUILDER.push("dodgeRoll");
         DODGE_TICKS = BUILDER.comment("Length of the dodge roll in ticks (20 ticks = 1 second).")
-                .defineInRange("durationTicks", 8, 1, 40);
+                .defineInRange("durationTicks", 6, 1, 40);
         DODGE_START_SPEED = BUILDER.comment("Speed at the start of the roll, blocks per tick.")
-                .defineInRange("startSpeed", 0.90, 0.05, 4.0);
+                .defineInRange("startSpeed", 1.10, 0.05, 4.0);
         DODGE_END_SPEED = BUILDER.comment("Speed at the end of the roll, blocks per tick. Anything above run speed carries on as momentum.")
-                .defineInRange("endSpeed", 0.45, 0.0, 4.0);
+                .defineInRange("endSpeed", 0.35, 0.0, 4.0);
         DODGE_COOLDOWN_TICKS = BUILDER.comment("Ticks between dodges, counted from the start of the previous dodge. Equal to the duration lets you chain rolls back to back; pressing dodge in the last few ticks of a roll queues the next one.")
-                .defineInRange("cooldownTicks", 8, 0, 200);
+                .defineInRange("cooldownTicks", 6, 0, 200);
         DODGE_IFRAME_TICKS = BUILDER.comment("Invincibility ticks from the start of the roll. Attacks, projectiles and explosions are ignored.")
-                .defineInRange("iframeTicks", 7, 0, 60);
-        AIR_DODGES = BUILDER.comment("How many rolls you can do in the air before landing. 0 disables air rolls.")
-                .defineInRange("airRolls", 1, 0, 10);
+                .defineInRange("iframeTicks", 6, 0, 60);
+        AIR_DODGES = BUILDER.comment("How many rolls you can do in the air before landing. -1 = unlimited, 0 disables air rolls.")
+                .defineInRange("airRolls", -1, -1, 100);
+        ROLL_STEER_RATE = BUILDER.comment("Degrees per tick you can bend a roll toward the direction you hold.")
+                .defineInRange("steerRate", 14.0, 0.0, 180.0);
+        ROLL_STEER_BRAKE = BUILDER.comment("Fraction of the roll's speed lost per tick when holding directly against it (scaled down for smaller angles).")
+                .defineInRange("steerBrake", 0.35, 0.0, 1.0);
         AIR_DODGE_SPEED_FACTOR = BUILDER.comment("Air rolls move at this fraction of a ground roll's speed.")
                 .defineInRange("airRollSpeedFactor", 0.5, 0.05, 2.0);
         BUILDER.pop();

@@ -48,6 +48,8 @@ public final class ClientMovement {
     private static int airDodgesUsed;
     private static boolean dodgeInAir;
     private static boolean lastMoveWasSprint;
+    /** Accumulated braking from steering against the current roll. */
+    private static double rollBrake = 1.0;
     private static long clientTicks;
     /** A dodge pressed near the end of the current one, started as soon as it ends. */
     private static boolean dodgeQueued;
@@ -163,6 +165,18 @@ public final class ClientMovement {
             double progress = 1.0 - (double) dodgeTicksLeft / total;
             double speed = Mth.lerp(progress, Config.DODGE_START_SPEED.get(), Config.DODGE_END_SPEED.get());
             if (dodgeInAir) speed *= Config.AIR_DODGE_SPEED_FACTOR.get();
+            if (hasWish) {
+                // Fight the roll: bend it toward the input, and brake when holding against it.
+                double rollAngle = Math.atan2(dodgeDirZ, dodgeDirX);
+                double rdiff = Mth.wrapDegrees((Math.atan2(wishZ, wishX) - rollAngle) * RAD_TO_DEG);
+                double steer = Config.ROLL_STEER_RATE.get();
+                double na = rollAngle + Mth.clamp(rdiff, -steer, steer) / RAD_TO_DEG;
+                dodgeDirX = Math.cos(na);
+                dodgeDirZ = Math.sin(na);
+                double against = (1.0 - Math.cos(rdiff / RAD_TO_DEG)) * 0.5;
+                rollBrake *= 1.0 - against * Config.ROLL_STEER_BRAKE.get();
+            }
+            speed *= rollBrake;
             velX = dodgeDirX * speed;
             velZ = dodgeDirZ * speed;
             dodgeTicksLeft--;
@@ -253,15 +267,17 @@ public final class ClientMovement {
         } else {
             turnRate = Config.AIR_TURN_RATE.get();
         }
+        boolean uTurn = onGround && sprinting && Math.abs(diff) > 90.0;
+        if (uTurn && grip >= 1.0) turnRate = Math.max(turnRate, Config.SPRINT_REVERSE_TURN_RATE.get());
+        if (uTurn) {
+            // Sprint U-turn: plant and push off rather than sliding around.
+            speed = Math.max(0.0, speed - Config.SPRINT_REVERSE_BRAKE.get() * grip);
+        }
         double headX = dirX, headZ = dirZ;
         if (speed > 0.02 && turnRate < 180.0) {
             double step = Mth.clamp(diff, -turnRate, turnRate) / RAD_TO_DEG;
             headX = Math.cos(curAngle + step);
             headZ = Math.sin(curAngle + step);
-        }
-        if (onGround && sprinting && Math.abs(diff) > 90.0) {
-            // Sprint U-turn: plant and push off rather than sliding around.
-            speed = Math.max(0.0, speed - Config.SPRINT_REVERSE_BRAKE.get() * grip);
         }
 
         if (speed < target) {
@@ -367,10 +383,12 @@ public final class ClientMovement {
         if (!canControl(player)) return;
         if (clientTicks - lastDodgeTick < Config.DODGE_COOLDOWN_TICKS.get()) return;
         if (!player.onGround()) {
-            if (airDodgesUsed >= Config.AIR_DODGES.get()) return;
+            int limit = Config.AIR_DODGES.get();
+            if (limit >= 0 && airDodgesUsed >= limit) return;
             airDodgesUsed++;
         }
         dodgeInAir = !player.onGround();
+        rollBrake = 1.0;
 
         double dx = wishX;
         double dz = wishZ;

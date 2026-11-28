@@ -49,5 +49,10 @@
   "swiftstride.configuration.momentumDecay": "Roll momentum decay",
   "swiftstride.configuration.momentumDecayTurning": "Roll momentum decay when steering against it",
   "swiftstride.configuration.airRolls": "Air rolls",
-  "swiftstride.configuration.airRollSpeedFactor": "Air roll speed factor"
+  "swiftstride.configuration.airRollSpeedFactor": "Air roll speed factor",
+  "swiftstride.configuration.locomotion": "Movement",
+  "swiftstride.configuration.dodgeRoll": "Roll",
+  "swiftstride.configuration.sprintReverseTurnRate": "Sprint U-turn turn rate",
+  "swiftstride.configuration.steerRate": "Roll steering",
+  "swiftstride.configuration.steerBrake": "Roll brake when steering against it"
 }
