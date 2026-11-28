@@ -56,6 +56,8 @@ public final class ActionCamera {
     /** Time constant (seconds) for easing the auto-follow swing speed. */
     private static final float AUTO_FOLLOW_SMOOTHING = 0.35F;
     private static float followRate;
+    /** Time constant (seconds) for the camera swinging to keep a locked target in view. */
+    private static final float LOCK_SMOOTHING = 0.15F;
 
     /** Smoothed camera distance (world units) and when it was last updated. */
     private static float smoothedDistance = -1F;
@@ -189,8 +191,16 @@ public final class ActionCamera {
             desiredRate = (float) follow * side * rampIn;
         }
         if (Math.abs(mouseDelta) > 0.01F) followRate = 0F;
-        followRate += (desiredRate - followRate) * (1F - (float) Math.exp(-dt / AUTO_FOLLOW_SMOOTHING));
-        cameraYaw += followRate * dt;
+        float lockYaw = LockOn.yawToTarget(player, event.getPartialTick().getGameTimeDeltaPartialTick(true));
+        if (!Float.isNaN(lockYaw)) {
+            // Locked on: the camera swings to keep the target ahead; the mouse doesn't turn it.
+            cameraYaw -= mouseDelta;
+            followRate = 0F;
+            cameraYaw += Mth.wrapDegrees(lockYaw - cameraYaw) * (1F - (float) Math.exp(-dt / LOCK_SMOOTHING));
+        } else {
+            followRate += (desiredRate - followRate) * (1F - (float) Math.exp(-dt / AUTO_FOLLOW_SMOOTHING));
+            cameraYaw += followRate * dt;
+        }
 
         if (ClientConfig.FACE_CAMERA_ON_INTERACT.get() && mc.screen == null
                 && ((mc.options.keyAttack.isDown() && !SwordComboClient.handlesAttack(mc.player))
@@ -217,7 +227,7 @@ public final class ActionCamera {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || !isDecoupled() || event.getCamera().getEntity() != player) return;
-        if (swapped) {
+        if (swapped && LockOn.target() == null) {
             // Mouse movement that arrived after the frame started still belongs to the camera.
             cameraYaw += player.getYRot() - cameraYaw;
         }

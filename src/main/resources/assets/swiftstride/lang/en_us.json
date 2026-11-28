@@ -2,6 +2,8 @@
   "key.categories.swiftstride": "Swift Stride",
   "key.swiftstride.dodge": "Dodge roll",
   "key.swiftstride.toggle_camera": "Toggle action camera",
+  "key.swiftstride.lock_on": "Lock on / release target",
+  "message.swiftstride.lock_none": "No target in view",
   "swiftstride.configuration.title": "Swift Stride",
   "swiftstride.configuration.section.swiftstride.client.toml": "Camera",
   "swiftstride.configuration.section.swiftstride.client.toml.title": "Camera",

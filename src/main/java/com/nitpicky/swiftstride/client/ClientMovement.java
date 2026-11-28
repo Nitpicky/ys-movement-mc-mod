@@ -119,6 +119,9 @@ public final class ClientMovement {
         if (camera) {
             if (hasWish && !SwordComboClient.isAttacking()) {
                 ActionCamera.setTargetFacing((float) (Mth.atan2(-wishX, wishZ) * RAD_TO_DEG));
+            } else if (!hasWish && !SwordComboClient.isAttacking() && dodgeTicksLeft == 0) {
+                float lock = LockOn.yawToTarget(player, 1F);
+                if (!Float.isNaN(lock)) ActionCamera.setTargetFacing(lock); // stand facing the target
             }
             // For anything vanilla still handles (swimming, sneaking, ladders...) re-express the
             // camera-relative input relative to where the character faces.

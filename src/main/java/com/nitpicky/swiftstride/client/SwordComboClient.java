@@ -104,6 +104,11 @@ public final class SwordComboClient {
 
     private static void start(LocalPlayer player, int n) {
         double dx = ClientMovement.wishX(), dz = ClientMovement.wishZ();
+        float lock = LockOn.yawToTarget(player, 1F);
+        if (!Float.isNaN(lock)) { // locked on: every swing goes at the target
+            dx = -Mth.sin(lock * DEG_TO_RAD);
+            dz = Mth.cos(lock * DEG_TO_RAD);
+        }
         double len = Math.sqrt(dx * dx + dz * dz);
         if (len < 1.0E-2) {
             float yaw = player.getYRot() * DEG_TO_RAD;

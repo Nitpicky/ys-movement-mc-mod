@@ -29,6 +29,9 @@ public class SwiftStrideClient {
     public static final KeyMapping TOGGLE_AUTO_FOLLOW = new KeyMapping("key.swiftstride.toggle_auto_follow",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F7, CATEGORY);
 
+    public static final KeyMapping LOCK_ON = new KeyMapping("key.swiftstride.lock_on",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY);
+
     public SwiftStrideClient(IEventBus modEventBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
         // Mods screen > Swift Stride > Config edits both the client and (in singleplayer) the gameplay config.
@@ -42,6 +45,7 @@ public class SwiftStrideClient {
         DodgeAnimations.register(game);
         CartoonAnimator.register(game);
         SwordComboClient.register(game);
+        LockOn.register(game);
         FlashEffect.register(game);
         CharacterFade.register(game);
     }
@@ -50,5 +54,6 @@ public class SwiftStrideClient {
         event.register(DODGE);
         event.register(TOGGLE_CAMERA);
         event.register(TOGGLE_AUTO_FOLLOW);
+        event.register(LOCK_ON);
     }
 }
