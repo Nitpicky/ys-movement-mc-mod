@@ -17,7 +17,7 @@ import org.joml.Quaternionf;
 public final class DodgeAnimations {
     private DodgeAnimations() {}
 
-    private record Roll(long startTick, float dirX, float dirZ) {}
+    private record Roll(long startTick, float dirX, float dirZ, boolean inAir) {}
 
     private static final Int2ObjectOpenHashMap<Roll> ROLLS = new Int2ObjectOpenHashMap<>();
     /** Entity ids whose pose stack we pushed in Pre and must pop in Post. */
@@ -36,11 +36,31 @@ public final class DodgeAnimations {
     public static void start(int entityId, float dirX, float dirZ) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        ROLLS.put(entityId, new Roll(mc.level.getGameTime(), dirX, dirZ));
+        var entity = mc.level.getEntity(entityId);
+        boolean inAir = entity != null && !entity.onGround();
+        ROLLS.put(entityId, new Roll(mc.level.getGameTime(), dirX, dirZ, inAir));
+    }
+
+    /** Roll progress 0..1 for this player, or -1 when not rolling. Drops finished rolls. */
+    public static float rollProgress(Player player, float partialTick) {
+        Roll roll = ROLLS.get(player.getId());
+        if (roll == null) return -1F;
+        float duration = Math.max(1, Config.DODGE_TICKS.get());
+        float progress = ((player.level().getGameTime() - roll.startTick()) + partialTick) / duration;
+        if (progress >= 1F || progress < 0F) {
+            ROLLS.remove(player.getId());
+            return -1F;
+        }
+        return progress;
+    }
+
+    public static boolean rollStartedInAir(Player player) {
+        Roll roll = ROLLS.get(player.getId());
+        return roll != null && roll.inAir();
     }
 
     private static void onRenderPre(RenderPlayerEvent.Pre event) {
-        if (!ClientConfig.ROLL_ANIMATION.get()) return;
+        if (!ClientConfig.ROLL_ANIMATION.get() || ClientConfig.CARTOON_ANIMATIONS.get()) return;
         Player player = event.getEntity();
         Roll roll = ROLLS.get(player.getId());
         if (roll == null) return;

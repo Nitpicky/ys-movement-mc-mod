@@ -40,6 +40,7 @@ public class SwiftStrideClient {
         ClientMovement.register(game);
         ActionCamera.register(game);
         DodgeAnimations.register(game);
+        CartoonAnimator.register(game);
         FlashEffect.register(game);
         CharacterFade.register(game);
     }

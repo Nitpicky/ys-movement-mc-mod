@@ -36,6 +36,9 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue ROLL_ANIMATION = BUILDER
             .comment("Spin the player model during a dodge roll.")
             .define("rollAnimation", true);
+    public static final ModConfigSpec.BooleanValue CARTOON_ANIMATIONS = BUILDER
+            .comment("Bouncy cartoon body animation for running, jumping and rolling (rigid parts that pop out of their sockets). Off uses vanilla poses and a plain spin for the roll.")
+            .define("cartoonAnimations", true);
     public static final ModConfigSpec.BooleanValue FLASH_SCREEN_EFFECT = BUILDER
             .comment("Tint the screen and pulse the field of view on a perfect dodge.")
             .define("flashScreenEffect", true);

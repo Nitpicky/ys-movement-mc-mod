@@ -13,6 +13,7 @@
   "swiftstride.configuration.faceCameraWhenInteracting": "Face camera when interacting",
   "swiftstride.configuration.showCrosshair": "Show aim dot",
   "swiftstride.configuration.rollAnimation": "Roll animation",
+  "swiftstride.configuration.cartoonAnimations": "Cartoon body animation",
   "swiftstride.configuration.flashScreenEffect": "Perfect dodge screen effect",
   "swiftstride.configuration.groundAcceleration": "Ground acceleration",
   "swiftstride.configuration.airAcceleration": "Air acceleration",
