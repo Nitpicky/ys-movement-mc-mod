@@ -41,22 +41,39 @@ public final class CartoonAnimator {
     /** Everything one frame of the animation sets. */
     private static final class Pose {
         float influence;          // 0 = leave vanilla's limb rotations, 1 = use ours
+        boolean forceArms;        // override the arms even while vanilla is swinging/using
         float pivRx, pivY, pivZ;  // whole body: pitch around the hips, raise and forward shift (px)
+        float pivRy;              // whole body: turn about the vertical (positive = toward the left)
         float bodyRy;
         float headRx, headRy, headY;
         float armLRx, armLRz, armRRx, armRRz, armY, armLZ, armRZ;
+        float armLRy, armRRy;
         float legLRx, legLRz, legRRx, legRRz;
 
         void lerpTo(Pose o, float t) {
             influence += (o.influence - influence) * t;
             pivRx += (o.pivRx - pivRx) * t; pivY += (o.pivY - pivY) * t; pivZ += (o.pivZ - pivZ) * t;
             bodyRy += (o.bodyRy - bodyRy) * t;
+            pivRy += (o.pivRy - pivRy) * t;
+            armLRy += (o.armLRy - armLRy) * t; armRRy += (o.armRRy - armRRy) * t;
             headRx += (o.headRx - headRx) * t; headRy += (o.headRy - headRy) * t; headY += (o.headY - headY) * t;
             armLRx += (o.armLRx - armLRx) * t; armLRz += (o.armLRz - armLRz) * t;
             armRRx += (o.armRRx - armRRx) * t; armRRz += (o.armRRz - armRRz) * t;
             armY += (o.armY - armY) * t; armLZ += (o.armLZ - armLZ) * t; armRZ += (o.armRZ - armRZ) * t;
             legLRx += (o.legLRx - legLRx) * t; legLRz += (o.legLRz - legLRz) * t;
             legRRx += (o.legRRx - legRRx) * t; legRRz += (o.legRRz - legRRz) * t;
+        }
+
+        /** Swap left and right (for left-handed players). */
+        void mirror() {
+            float t;
+            t = armLRx; armLRx = armRRx; armRRx = t;
+            t = armLRz; armLRz = -armRRz; armRRz = -t;
+            t = armLRy; armLRy = -armRRy; armRRy = -t;
+            t = armLZ; armLZ = armRZ; armRZ = t;
+            t = legLRx; legLRx = legRRx; legRRx = t;
+            t = legLRz; legLRz = -legRRz; legRRz = -t;
+            pivRy = -pivRy; bodyRy = -bodyRy; headRy = -headRy;
         }
     }
 
@@ -131,12 +148,20 @@ public final class CartoonAnimator {
     private static Pose build(Player p, float partialTick) {
         Pose pose = new Pose();
         float rollR = ClientConfig.ROLL_ANIMATION.get() ? DodgeAnimations.rollProgress(p, partialTick) : -1F;
+        float swingS = SwordComboClient.animProgress(p, partialTick);
         boolean air = !p.onGround();
-        if (rollR >= 0F) {
+        if (swingS >= 0F) {
+            Pose base = new Pose();
+            if (air) airPose(base, p, partialTick); else runPose(base, p, partialTick);
+            swordPose(pose, SwordComboClient.animStep(p), swingS);
+            if (p.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT) pose.mirror();
+            pose.lerpTo(base, Math.max(1F - ease(swingS / 0.08F), ease((swingS - 0.85F) / 0.15F)));
+            pose.forceArms = true;
+        } else if (rollR >= 0F) {
             boolean rollAir = air || DodgeAnimations.rollStartedInAir(p);
             Pose base = new Pose();
             if (air) airPose(base, p, partialTick); else runPose(base, p, partialTick);
-            rollPose(pose, rollR, rollAir);
+            if (rollAir) dashPose(pose, rollR); else rollPose(pose, rollR, false);
             pose.lerpTo(base, Math.max(1F - ease(rollR / 0.1F), ease((rollR - 0.8F) / 0.2F)));
         } else if (air) {
             airPose(pose, p, partialTick);
@@ -230,6 +255,76 @@ public final class CartoonAnimator {
         o.headY = -1.6F * tk;                                            // head pulled into the body
     }
 
+    /** Air roll: a straight dash. Body tips into the direction, arms and legs swept back behind. */
+    private static void dashPose(Pose o, float r) {
+        float d = ease(r / 0.15F) * (1F - ease((r - 0.7F) / 0.3F));
+        o.influence = 1F;
+        o.pivRx = 0.8F * d;                       // lean hard into the dash
+        o.headRx = -0.65F * d;                    // keep looking where it's going
+        o.headY = 0.6F * d;                       // head stretches ahead of the body
+        o.armLRx = o.armRRx = 0.95F * d;          // arms swept back
+        o.armLRz = 0.3F * d; o.armRRz = -0.3F * d;
+        o.armLZ = o.armRZ = -1.3F * d;            // and dragged out of the shoulders, behind
+        o.armY = -0.4F * d;
+        o.legLRx = 0.65F * d; o.legRRx = 0.3F * d; // legs trail
+        o.legLRz = 0.06F * d; o.legRRz = -0.06F * d;
+    }
+
+    /**
+     * Sword combo, right-handed. Each step: wind up (to s=0.3), a fast strike (0.3 to 0.45) that
+     * lands on the server's hit tick, then a held follow-through that blends back out.
+     *  1: horizontal slash right to left. 2: backhand left to right. 3: overhead chop. 4: spin.
+     */
+    private static void swordPose(Pose o, int step, float s) {
+        float w = ease(s / 0.3F), k = ease((s - 0.3F) / 0.15F);
+        float impact = bump((s - 0.3F) / 0.35F);
+        o.influence = 1F;
+        switch (step) {
+            case 1 -> {
+                o.armRRx = sv(w, k, -1.3F, -1.5F); o.armRRy = sv(w, k, -1.1F, 1.2F); o.armRRz = sv(w, k, -0.3F, 0F);
+                o.armLRx = sv(w, k, -0.3F, 0.3F); o.armLRz = sv(w, k, 0.3F, 0.6F);
+                o.pivRy = sv(w, k, -0.35F, 0.45F); o.pivRx = sv(w, k, 0.05F, 0.2F);
+                o.legLRx = sv(w, k, -0.3F, -0.55F); o.legRRx = sv(w, k, 0.2F, 0.45F);
+            }
+            case 2 -> {
+                o.armRRx = sv(w, k, -1.4F, -1.3F); o.armRRy = sv(w, k, 1.0F, -1.2F); o.armRRz = sv(w, k, 0.2F, -0.4F);
+                o.armLRx = sv(w, k, 0.2F, 0.4F); o.armLRz = sv(w, k, 0.4F, 0.5F);
+                o.pivRy = sv(w, k, 0.4F, -0.45F); o.pivRx = sv(w, k, 0.05F, 0.2F);
+                o.legLRx = sv(w, k, 0.2F, 0.45F); o.legRRx = sv(w, k, -0.3F, -0.55F);
+            }
+            case 3 -> {
+                o.armRRx = sv(w, k, -2.9F, -0.7F); o.armRRy = sv(w, k, 0.3F, 0.3F);
+                o.armLRx = sv(w, k, -2.6F, -0.6F); o.armLRy = sv(w, k, -0.3F, -0.3F); // both hands on the hilt
+                o.pivRx = sv(w, k, -0.15F, 0.4F); o.headRx = sv(w, k, -0.2F, 0.3F);
+                o.pivY = 1.5F * w * (1F - k) - 1.5F * impact;                       // rise, then chop down
+                o.legLRx = sv(w, k, -0.5F, -0.6F); o.legRRx = sv(w, k, 0.3F, 0.5F);
+            }
+            default -> {
+                float spin = ease((s - 0.25F) / 0.45F);
+                float wind = ease(s / 0.25F);
+                o.armRRx = -1.5F * wind; o.armRRy = -1.3F * wind;     // blade held out to the right
+                o.armLRz = 1.0F * wind; o.armLRx = -0.4F * wind;      // other arm out for balance
+                float a = -0.5F * wind + (TAU + 0.5F) * spin;
+                if (a > Math.PI) a -= TAU;
+                o.pivRy = a;
+                o.pivRx = 0.15F * wind;
+                o.pivY = 3F * bump((s - 0.25F) / 0.45F);              // little hop through the spin
+                o.legLRz = 0.25F * wind; o.legRRz = -0.25F * wind;
+            }
+        }
+        o.headRy = -0.6F * o.pivRy * (step == 4 ? 0F : 1F);          // eyes stay on the target
+        // the cartoon pop: the sword arm shoots out of the shoulder on the strike, head dips into it
+        o.armRZ += 1.6F * impact;
+        o.armY += 0.5F * impact;
+        o.headY -= 0.8F * bump((s - 0.35F) / 0.3F);
+        o.pivY -= step == 3 || step == 4 ? 0F : 1.0F * impact;      // sink into the stance
+    }
+
+    /** Wind up from neutral to a, then strike from a to b. */
+    private static float sv(float w, float k, float a, float b) {
+        return a * w + (b - a) * k;
+    }
+
     private static float mix(float up, float top, float fall, float a, float b, float c) {
         return a * up + b * top + c * fall;
     }
@@ -248,12 +343,13 @@ public final class CartoonAnimator {
         Pose pose = build(p, pt);
         ACTIVE.put(p.getId(), pose);
 
-        if (pose.pivRx == 0F && pose.pivY == 0F && pose.pivZ == 0F) return;
+        if (pose.pivRx == 0F && pose.pivY == 0F && pose.pivZ == 0F && pose.pivRy == 0F) return;
         float yaw = Mth.rotLerp(pt, p.yBodyRotO, p.yBodyRot) * Mth.DEG_TO_RAD;
         float fx = -Mth.sin(yaw), fz = Mth.cos(yaw);
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
         ps.translate(fx * pose.pivZ * PX_TO_BLOCKS, (HIP_PX + pose.pivY) * PX_TO_BLOCKS, fz * pose.pivZ * PX_TO_BLOCKS);
+        if (pose.pivRy != 0F) ps.mulPose(new Quaternionf().rotationY(pose.pivRy));
         // axis = up x forward turned so a positive angle tips the top toward the facing
         ps.mulPose(new Quaternionf().rotationAxis(pose.pivRx, fz, 0F, -fx));
         ps.translate(0F, -HIP_PX * PX_TO_BLOCKS, 0F);
@@ -270,7 +366,7 @@ public final class CartoonAnimator {
     public static void applyToModel(PlayerModel<?> model, LivingEntity entity) {
         Pose o = ACTIVE.get(entity.getId());
         if (o == null) return;
-        boolean armsBusy = model.attackTime > 0F || entity.isUsingItem();
+        boolean armsBusy = !o.forceArms && (model.attackTime > 0F || entity.isUsingItem());
         float t = o.influence;
 
         // body space -> model space: y and z flip, so yaw/roll and y/z offsets change sign
@@ -283,6 +379,8 @@ public final class CartoonAnimator {
             model.rightArm.xRot = Mth.lerp(t, model.rightArm.xRot, o.armRRx);
             model.leftArm.zRot = Mth.lerp(t, model.leftArm.zRot, -o.armLRz);
             model.rightArm.zRot = Mth.lerp(t, model.rightArm.zRot, -o.armRRz);
+            model.leftArm.yRot = Mth.lerp(t, model.leftArm.yRot, -o.armLRy);
+            model.rightArm.yRot = Mth.lerp(t, model.rightArm.yRot, -o.armRRy);
             model.leftArm.z = -o.armLZ;
             model.rightArm.z = -o.armRZ;
         }

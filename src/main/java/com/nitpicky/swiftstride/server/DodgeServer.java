@@ -97,6 +97,7 @@ public final class DodgeServer {
             s.airDodges++;
         }
         s.dodgeStart = now;
+        ComboServer.cancel(player);
 
         float len = Mth.sqrt(dirX * dirX + dirZ * dirZ);
         if (len < 1.0E-4F || !Float.isFinite(len)) {

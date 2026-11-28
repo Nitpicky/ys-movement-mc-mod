@@ -8,6 +8,7 @@ A NeoForge mod for Minecraft 1.21.1 that gives the player fast, responsive actio
 - **Dodge roll**: a quick roll in the direction you are holding (or the way you face). Press dodge again near the end of a roll to chain straight into the next one. You can bend a roll toward where you hold, or brake it by holding against it. In the air it is a shorter roll, as many times as you like, and jumping out of a roll keeps its speed. You are invincible to attacks, projectiles and explosions for the first few ticks. Other players see you roll too.
 - **Perfect dodge (Flash Move)**: dodge right as an attack is about to land and time slows for nearby enemies. They are nearly frozen, can't hit you, projectiles crawl, and your hits do bonus damage. It triggers when a hit would have landed during the timing window, or when you dodge while a projectile is on course, a bow is drawn at you, a creeper is about to blow, or an enemy is in melee reach.
 - **Double jump**: jump again in mid-air, and steer the second jump in any direction. It resets fall damage. Falls are a little heavier than vanilla for a punchier jump arc. Off for players who can fly.
+- **Sword combo**: with a sword in your main hand and the action camera on, attack plays a 4-hit combo: a slash, a backhand, an overhead chop and a spinning finisher. Each swing carries you forward and locks your movement until it ends. Press again during a swing to chain the next one. Slashes hit everything in an arc in front of you; the finisher hits all around. Dodge cancels a swing at any time. Swings in the air hang you in place for a moment.
 - **Action camera**: a third-person follow camera. The camera sits above and behind you and swings in behind you as you run when you leave the mouse alone. The mouse orbits it, you run relative to the camera, and the character turns to face where it runs. Walls ease the camera in and out smoothly, and your character fades out if the camera gets pushed in close. When you attack, mine or use an item, the character turns to face the camera direction, and you hit what is at the centre of the screen.
 
 ## Controls
@@ -21,6 +22,7 @@ All keys can be rebound under Options > Controls > Key Binds > Swift Stride.
 | Toggle camera auto-follow | F7 |
 | Sprint | Vanilla sprint key, or double-tap forward |
 | Double jump | Jump (Space) while in the air |
+| Sword combo | Attack (left click) with a sword, action camera on |
 
 Pressing F5 also leaves the action camera.
 

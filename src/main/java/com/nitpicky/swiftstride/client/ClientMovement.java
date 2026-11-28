@@ -71,6 +71,15 @@ public final class ClientMovement {
         bus.addListener(ClientMovement::onLogout);
     }
 
+    /** Camera-relative movement input from the last tick, in world space (length 0..1). */
+    public static double wishX() {
+        return wishX;
+    }
+
+    public static double wishZ() {
+        return wishZ;
+    }
+
     public static boolean isDodging() {
         return dodgeTicksLeft > 0;
     }
@@ -108,7 +117,7 @@ public final class ClientMovement {
         boolean hasWish = wishX * wishX + wishZ * wishZ > 1.0E-4;
 
         if (camera) {
-            if (hasWish) {
+            if (hasWish && !SwordComboClient.isAttacking()) {
                 ActionCamera.setTargetFacing((float) (Mth.atan2(-wishX, wishZ) * RAD_TO_DEG));
             }
             // For anything vanilla still handles (swimming, sneaking, ladders...) re-express the
@@ -160,7 +169,14 @@ public final class ClientMovement {
 
         boolean onGround = player.onGround();
 
-        if (dodgeTicksLeft > 0) {
+        if (SwordComboClient.isAttacking() && dodgeTicksLeft == 0) {
+            // Locked into the swing: carried forward by the lunge, no steering, no jumping.
+            double lunge = SwordComboClient.lungeSpeed();
+            velX = SwordComboClient.dirX() * lunge;
+            velZ = SwordComboClient.dirZ() * lunge;
+            input.jumping = false;
+            if (!onGround) vy = Math.max(vy, -0.06); // hang in the air while swinging
+        } else if (dodgeTicksLeft > 0) {
             int total = Config.DODGE_TICKS.get();
             double progress = 1.0 - (double) dodgeTicksLeft / total;
             double speed = Mth.lerp(progress, Config.DODGE_START_SPEED.get(), Config.DODGE_END_SPEED.get());
@@ -389,6 +405,7 @@ public final class ClientMovement {
         }
         dodgeInAir = !player.onGround();
         rollBrake = 1.0;
+        SwordComboClient.cancel(); // dodging cancels a swing
 
         double dx = wishX;
         double dz = wishZ;

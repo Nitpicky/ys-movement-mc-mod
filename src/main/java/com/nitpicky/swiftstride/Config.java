@@ -54,6 +54,12 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue FLASH_DAMAGE_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue FLASH_STOPS_ATTACKS;
 
+    public static final ModConfigSpec.BooleanValue SWORD_COMBO_ENABLED;
+    public static final ModConfigSpec.DoubleValue SWORD_DAMAGE_SCALE;
+    public static final ModConfigSpec.DoubleValue SWORD_REACH;
+    public static final ModConfigSpec.DoubleValue SWORD_ARC_DEGREES;
+    public static final ModConfigSpec.DoubleValue SWORD_LUNGE_SCALE;
+
     static {
         // Section renamed (run -> movement -> locomotion) so values from older builds don't override the new defaults.
         BUILDER.push("locomotion");
@@ -139,6 +145,19 @@ public final class Config {
                 .defineInRange("damageMultiplier", 1.5, 1.0, 10.0);
         FLASH_STOPS_ATTACKS = BUILDER.comment("Slowed enemies cannot damage the player until the effect ends.")
                 .define("slowedEnemiesCannotAttack", true);
+        BUILDER.pop();
+
+        BUILDER.comment("Sword combo: with a sword in the main hand and the action camera on, attack plays a",
+                "4-hit combo that hits everything in an arc in front and carries you forward.").push("swordCombo");
+        SWORD_COMBO_ENABLED = BUILDER.define("enabled", true);
+        SWORD_DAMAGE_SCALE = BUILDER.comment("Multiplies the sword's attack damage for every combo hit.")
+                .defineInRange("damageScale", 1.0, 0.0, 10.0);
+        SWORD_REACH = BUILDER.comment("How far the slashes reach, in blocks.")
+                .defineInRange("reach", 3.0, 1.0, 8.0);
+        SWORD_ARC_DEGREES = BUILDER.comment("Width of the slash arc in front of the player (the finisher hits all around).")
+                .defineInRange("arcDegrees", 140.0, 10.0, 360.0);
+        SWORD_LUNGE_SCALE = BUILDER.comment("How far each swing carries the player forward (0 = stand in place).")
+                .defineInRange("lungeScale", 1.0, 0.0, 3.0);
         BUILDER.pop();
     }
 

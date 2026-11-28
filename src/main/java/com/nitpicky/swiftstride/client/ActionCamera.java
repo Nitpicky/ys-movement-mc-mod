@@ -193,7 +193,8 @@ public final class ActionCamera {
         cameraYaw += followRate * dt;
 
         if (ClientConfig.FACE_CAMERA_ON_INTERACT.get() && mc.screen == null
-                && (mc.options.keyAttack.isDown() || mc.options.keyUse.isDown())) {
+                && ((mc.options.keyAttack.isDown() && !SwordComboClient.handlesAttack(mc.player))
+                    || mc.options.keyUse.isDown())) {
             facing = nearestEquivalent(facing, cameraYaw);
             targetFacing = facing;
         } else {
