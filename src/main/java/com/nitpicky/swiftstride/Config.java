@@ -10,18 +10,19 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class Config {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
-    // --- Run ---
+    // --- Movement ---
     public static final ModConfigSpec.DoubleValue RUN_SPEED;
     public static final ModConfigSpec.DoubleValue SPRINT_SPEED;
-    public static final ModConfigSpec.DoubleValue SPRINT_TURN_FACTOR;
     public static final ModConfigSpec.DoubleValue GROUND_ACCELERATION;
-    public static final ModConfigSpec.DoubleValue GROUND_DECELERATION;
+    public static final ModConfigSpec.DoubleValue RUN_STOP_DECELERATION;
+    public static final ModConfigSpec.DoubleValue SPRINT_STOP_DECELERATION;
+    public static final ModConfigSpec.DoubleValue SPRINT_TURN_RATE;
+    public static final ModConfigSpec.DoubleValue SPRINT_REVERSE_BRAKE;
+    public static final ModConfigSpec.DoubleValue MOMENTUM_DECAY;
+    public static final ModConfigSpec.DoubleValue MOMENTUM_DECAY_TURNING;
     public static final ModConfigSpec.DoubleValue AIR_ACCELERATION;
     public static final ModConfigSpec.DoubleValue AIR_DECELERATION;
-    public static final ModConfigSpec.DoubleValue GROUND_TURN_RATE;
     public static final ModConfigSpec.DoubleValue AIR_TURN_RATE;
-    public static final ModConfigSpec.DoubleValue REVERSE_BRAKE;
-    public static final ModConfigSpec.DoubleValue GROUND_MOMENTUM_DECAY;
     public static final ModConfigSpec.DoubleValue AIR_MOMENTUM_DECAY;
 
     // --- Double jump ---
@@ -36,7 +37,8 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue DODGE_END_SPEED;
     public static final ModConfigSpec.IntValue DODGE_COOLDOWN_TICKS;
     public static final ModConfigSpec.IntValue DODGE_IFRAME_TICKS;
-    public static final ModConfigSpec.BooleanValue AIR_DODGE;
+    public static final ModConfigSpec.IntValue AIR_DODGES;
+    public static final ModConfigSpec.DoubleValue AIR_DODGE_SPEED_FACTOR;
 
     // --- Perfect dodge (Flash Move) ---
     public static final ModConfigSpec.BooleanValue FLASH_ENABLED;
@@ -50,31 +52,34 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue FLASH_STOPS_ATTACKS;
 
     static {
-        BUILDER.push("run");
-        RUN_SPEED = BUILDER.comment("Ground run speed in blocks per tick at base movement speed (vanilla walk is about 0.22, sprint about 0.28). Scales with Speed/Slowness effects.")
-                .defineInRange("baseRunSpeed", 0.30, 0.05, 2.0);
+        // Section renamed from "run" so values from older builds don't override the new defaults.
+        BUILDER.push("movement");
+        RUN_SPEED = BUILDER.comment("Normal run speed in blocks per tick at base movement speed (vanilla walk is about 0.22, sprint about 0.28). Scales with Speed/Slowness effects.")
+                .defineInRange("runSpeed", 0.30, 0.05, 2.0);
         SPRINT_SPEED = BUILDER.comment("Sprint speed in blocks per tick. Sprint starts like vanilla: the sprint key or double-tapping forward.")
                 .defineInRange("sprintSpeed", 0.42, 0.05, 2.0);
-        SPRINT_TURN_FACTOR = BUILDER.comment("Turn rate multiplier while sprinting. Below 1 makes sprint turns carve wider.")
-                .defineInRange("sprintTurnFactor", 0.6, 0.05, 1.0);
-        GROUND_ACCELERATION = BUILDER.comment("Speed gained per tick on the ground until you reach run speed.")
-                .defineInRange("groundAcceleration", 0.07, 0.005, 2.0);
-        GROUND_DECELERATION = BUILDER.comment("Speed lost per tick on the ground with no input. Lower slides further before stopping.")
-                .defineInRange("groundDeceleration", 0.045, 0.005, 2.0);
-        GROUND_TURN_RATE = BUILDER.comment("How many degrees per tick your heading swings toward the input on the ground. Lower drifts wider through turns, 180 snaps instantly.")
-                .defineInRange("groundTurnRate", 28.0, 1.0, 180.0);
-        REVERSE_BRAKE = BUILDER.comment("Extra speed lost per tick while turning more than 100 degrees (reversing direction).")
-                .defineInRange("reverseBrake", 0.05, 0.0, 2.0);
-        GROUND_MOMENTUM_DECAY = BUILDER.comment("How fast speed above run speed (after a dodge or fall) bleeds off on the ground, per tick.")
-                .defineInRange("groundMomentumDecay", 0.012, 0.0, 2.0);
+        GROUND_ACCELERATION = BUILDER.comment("Speed gained per tick on the ground until you reach run or sprint speed.")
+                .defineInRange("groundAcceleration", 0.10, 0.005, 2.0);
+        RUN_STOP_DECELERATION = BUILDER.comment("Speed lost per tick when you let go while running. High = stops almost at once.")
+                .defineInRange("runStopDeceleration", 0.12, 0.005, 2.0);
+        SPRINT_STOP_DECELERATION = BUILDER.comment("Speed lost per tick when you let go while sprinting. Lower slides further.")
+                .defineInRange("sprintStopDeceleration", 0.035, 0.005, 2.0);
+        SPRINT_TURN_RATE = BUILDER.comment("Degrees per tick a sprint can turn (a normal run turns instantly). Lower carves wider.")
+                .defineInRange("sprintTurnRate", 22.0, 1.0, 180.0);
+        SPRINT_REVERSE_BRAKE = BUILDER.comment("Extra speed lost per tick while a sprint turns more than 90 degrees, so a U-turn bites instead of sliding.")
+                .defineInRange("sprintReverseBrake", 0.09, 0.0, 2.0);
+        MOMENTUM_DECAY = BUILDER.comment("Speed above run/sprint speed (left over from a roll) lost per tick while you keep going the same way.")
+                .defineInRange("momentumDecay", 0.025, 0.0, 2.0);
+        MOMENTUM_DECAY_TURNING = BUILDER.comment("Speed above run/sprint speed lost per tick when you steer against it. Full value when reversing, scaled down for smaller turns.")
+                .defineInRange("momentumDecayTurning", 0.25, 0.0, 2.0);
         AIR_ACCELERATION = BUILDER.comment("Speed gained per tick in the air while holding a direction.")
                 .defineInRange("airAcceleration", 0.03, 0.0, 2.0);
         AIR_DECELERATION = BUILDER.comment("Speed lost per tick in the air with no input.")
                 .defineInRange("airDeceleration", 0.006, 0.0, 2.0);
         AIR_TURN_RATE = BUILDER.comment("Degrees per tick your heading swings toward the input in the air.")
                 .defineInRange("airTurnRate", 12.0, 0.0, 180.0);
-        AIR_MOMENTUM_DECAY = BUILDER.comment("How fast speed above run speed bleeds off in the air, per tick.")
-                .defineInRange("airMomentumDecay", 0.003, 0.0, 2.0);
+        AIR_MOMENTUM_DECAY = BUILDER.comment("Speed above run/sprint speed lost per tick in the air.")
+                .defineInRange("airMomentumDecay", 0.01, 0.0, 2.0);
         BUILDER.pop();
 
         BUILDER.push("doubleJump");
@@ -88,19 +93,22 @@ public final class Config {
                 .defineInRange("fallGravity", 0.03, 0.0, 1.0);
         BUILDER.pop();
 
-        BUILDER.push("dodge");
+        // Section renamed from "dodge" so values from older builds don't override the new defaults.
+        BUILDER.push("roll");
         DODGE_TICKS = BUILDER.comment("Length of the dodge roll in ticks (20 ticks = 1 second).")
                 .defineInRange("durationTicks", 8, 1, 40);
         DODGE_START_SPEED = BUILDER.comment("Speed at the start of the roll, blocks per tick.")
                 .defineInRange("startSpeed", 0.90, 0.05, 4.0);
         DODGE_END_SPEED = BUILDER.comment("Speed at the end of the roll, blocks per tick. Anything above run speed carries on as momentum.")
-                .defineInRange("endSpeed", 0.55, 0.0, 4.0);
+                .defineInRange("endSpeed", 0.45, 0.0, 4.0);
         DODGE_COOLDOWN_TICKS = BUILDER.comment("Ticks between dodges, counted from the start of the previous dodge. Equal to the duration lets you chain rolls back to back; pressing dodge in the last few ticks of a roll queues the next one.")
                 .defineInRange("cooldownTicks", 8, 0, 200);
         DODGE_IFRAME_TICKS = BUILDER.comment("Invincibility ticks from the start of the roll. Attacks, projectiles and explosions are ignored.")
                 .defineInRange("iframeTicks", 7, 0, 60);
-        AIR_DODGE = BUILDER.comment("Allow dodging while airborne (once per jump). An air dodge is a level dash that holds your height.")
-                .define("allowAirDodge", true);
+        AIR_DODGES = BUILDER.comment("How many rolls you can do in the air before landing. 0 disables air rolls.")
+                .defineInRange("airRolls", 1, 0, 10);
+        AIR_DODGE_SPEED_FACTOR = BUILDER.comment("Air rolls move at this fraction of a ground roll's speed.")
+                .defineInRange("airRollSpeedFactor", 0.5, 0.05, 2.0);
         BUILDER.pop();
 
         BUILDER.push("perfectDodge");

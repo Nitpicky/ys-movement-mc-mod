@@ -45,7 +45,9 @@ public final class ClientMovement {
     private static int dodgeTicksLeft;
     private static double dodgeDirX, dodgeDirZ;
     private static long lastDodgeTick = Long.MIN_VALUE / 2;
-    private static boolean airDodgeUsed;
+    private static int airDodgesUsed;
+    private static boolean dodgeInAir;
+    private static boolean lastMoveWasSprint;
     private static long clientTicks;
     /** A dodge pressed near the end of the current one, started as soon as it ends. */
     private static boolean dodgeQueued;
@@ -124,7 +126,7 @@ public final class ClientMovement {
 
         if (player.onGround()) {
             airJumpsUsed = 0;
-            airDodgeUsed = false;
+            airDodgesUsed = 0;
         }
 
         if (!canControl(player)) {
@@ -160,6 +162,7 @@ public final class ClientMovement {
             int total = Config.DODGE_TICKS.get();
             double progress = 1.0 - (double) dodgeTicksLeft / total;
             double speed = Mth.lerp(progress, Config.DODGE_START_SPEED.get(), Config.DODGE_END_SPEED.get());
+            if (dodgeInAir) speed *= Config.AIR_DODGE_SPEED_FACTOR.get();
             velX = dodgeDirX * speed;
             velZ = dodgeDirZ * speed;
             dodgeTicksLeft--;
@@ -168,7 +171,6 @@ public final class ClientMovement {
                 dodgeTicksLeft = 0;
             } else {
                 input.jumping = false;
-                if (!onGround) vy = Math.max(vy, -0.05); // air dash floats instead of dropping
             }
         } else {
             steer(player, onGround, hasWish, runSpeed, sprinting);
@@ -198,9 +200,15 @@ public final class ClientMovement {
     }
 
     /**
-     * Momentum model. Speed and direction are handled separately: the direction swings toward
-     * the input at a limited rate (so turns drift and carve instead of snapping), and speed above
-     * the run speed bleeds off slowly, so dodges and jumps keep their momentum.
+     * Momentum model.
+     * <ul>
+     *   <li>Normal run: turns instantly and stops almost at once.</li>
+     *   <li>Sprint: the heading swings toward the input at a limited rate, U-turns brake hard,
+     *       and letting go slides a little.</li>
+     *   <li>Speed above run/sprint speed (left over from a roll) carries on if you keep going the
+     *       same way, and is scrubbed off quickly if you steer against it.</li>
+     *   <li>Air: limited steering, momentum mostly kept.</li>
+     * </ul>
      */
     private static void steer(LocalPlayer player, boolean onGround, boolean hasWish, double runSpeed, boolean sprinting) {
         double speed = Math.sqrt(velX * velX + velZ * velZ);
@@ -211,43 +219,58 @@ public final class ClientMovement {
         }
 
         if (!hasWish) {
-            double decel = (onGround ? Config.GROUND_DECELERATION.get() : Config.AIR_DECELERATION.get()) * grip;
-            double newSpeed = Math.max(0.0, speed - decel);
+            double decel = onGround
+                    ? (lastMoveWasSprint ? Config.SPRINT_STOP_DECELERATION.get() : Config.RUN_STOP_DECELERATION.get())
+                    : Config.AIR_DECELERATION.get();
+            double newSpeed = Math.max(0.0, speed - decel * grip);
             if (speed > 1.0E-6) {
                 velX *= newSpeed / speed;
                 velZ *= newSpeed / speed;
             }
             return;
         }
+        lastMoveWasSprint = sprinting;
 
         double wishLen = Math.min(1.0, Math.sqrt(wishX * wishX + wishZ * wishZ));
         double dirX = wishX / wishLen;
         double dirZ = wishZ / wishLen;
         double target = runSpeed * wishLen;
 
-        // Rotate the current heading toward the input.
-        double turnRate = (onGround ? Config.GROUND_TURN_RATE.get() : Config.AIR_TURN_RATE.get()) * grip;
-        if (sprinting) turnRate *= Config.SPRINT_TURN_FACTOR.get(); // a sprint carves wider turns
-        double headX = dirX, headZ = dirZ;
+        // Angle between where we are going and where the input points.
+        double diff = 0.0;
+        double curAngle = 0.0;
         if (speed > 0.02) {
-            double curAngle = Math.atan2(velZ, velX);
-            double wantAngle = Math.atan2(dirZ, dirX);
-            double diff = Mth.wrapDegrees((wantAngle - curAngle) * RAD_TO_DEG);
-            if (Math.abs(diff) > 100.0) {
-                // Hard reversal: scrub speed while swinging around.
-                speed = Math.max(0.0, speed - Config.REVERSE_BRAKE.get() * grip);
-            }
+            curAngle = Math.atan2(velZ, velX);
+            diff = Mth.wrapDegrees((Math.atan2(dirZ, dirX) - curAngle) * RAD_TO_DEG);
+        }
+        // 0 when going the same way, 1 when reversing.
+        double against = (1.0 - Math.cos(diff / RAD_TO_DEG)) * 0.5;
+
+        double turnRate;
+        if (onGround) {
+            turnRate = sprinting ? Config.SPRINT_TURN_RATE.get() : 180.0;
+            if (grip < 1.0) turnRate = Math.min(turnRate, Config.SPRINT_TURN_RATE.get()) * grip;
+        } else {
+            turnRate = Config.AIR_TURN_RATE.get();
+        }
+        double headX = dirX, headZ = dirZ;
+        if (speed > 0.02 && turnRate < 180.0) {
             double step = Mth.clamp(diff, -turnRate, turnRate) / RAD_TO_DEG;
-            double angle = curAngle + step;
-            headX = Math.cos(angle);
-            headZ = Math.sin(angle);
+            headX = Math.cos(curAngle + step);
+            headZ = Math.sin(curAngle + step);
+        }
+        if (onGround && sprinting && Math.abs(diff) > 90.0) {
+            // Sprint U-turn: plant and push off rather than sliding around.
+            speed = Math.max(0.0, speed - Config.SPRINT_REVERSE_BRAKE.get() * grip);
         }
 
         if (speed < target) {
             double accel = (onGround ? Config.GROUND_ACCELERATION.get() : Config.AIR_ACCELERATION.get()) * grip;
             speed = Math.min(target, speed + accel);
         } else {
-            double decay = onGround ? Config.GROUND_MOMENTUM_DECAY.get() : Config.AIR_MOMENTUM_DECAY.get();
+            double decay = onGround
+                    ? Config.MOMENTUM_DECAY.get() + against * Config.MOMENTUM_DECAY_TURNING.get()
+                    : Config.AIR_MOMENTUM_DECAY.get() + against * Config.MOMENTUM_DECAY_TURNING.get() * 0.3;
             speed = Math.max(target, speed - decay);
         }
         velX = headX * speed;
@@ -344,9 +367,10 @@ public final class ClientMovement {
         if (!canControl(player)) return;
         if (clientTicks - lastDodgeTick < Config.DODGE_COOLDOWN_TICKS.get()) return;
         if (!player.onGround()) {
-            if (!Config.AIR_DODGE.get() || airDodgeUsed) return;
-            airDodgeUsed = true;
+            if (airDodgesUsed >= Config.AIR_DODGES.get()) return;
+            airDodgesUsed++;
         }
+        dodgeInAir = !player.onGround();
 
         double dx = wishX;
         double dz = wishZ;

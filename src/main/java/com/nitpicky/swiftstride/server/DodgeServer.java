@@ -50,7 +50,7 @@ public final class DodgeServer {
         long lastFlash = Long.MIN_VALUE / 2;
         long flashEnd = Long.MIN_VALUE / 2;
         int airJumps;
-        boolean airDodgeUsed;
+        int airDodges;
     }
 
     private static final class SlowedProjectile {
@@ -92,8 +92,8 @@ public final class DodgeServer {
         long now = now(player);
         if (now - s.dodgeStart < Config.DODGE_COOLDOWN_TICKS.get() - COOLDOWN_LENIENCY) return;
         if (!player.onGround()) {
-            if (!Config.AIR_DODGE.get() || s.airDodgeUsed) return;
-            s.airDodgeUsed = true;
+            if (s.airDodges >= Config.AIR_DODGES.get()) return;
+            s.airDodges++;
         }
         s.dodgeStart = now;
 
@@ -273,7 +273,7 @@ public final class DodgeServer {
             State s = STATES.get(player.getUUID());
             if (s != null) {
                 s.airJumps = 0;
-                s.airDodgeUsed = false;
+                s.airDodges = 0;
             }
         }
     }
