@@ -42,5 +42,8 @@
   "swiftstride.configuration.airTurnRate": "Air turn rate",
   "swiftstride.configuration.reverseBrake": "Reverse brake",
   "swiftstride.configuration.groundMomentumDecay": "Ground momentum decay",
-  "swiftstride.configuration.airMomentumDecay": "Air momentum decay"
+  "swiftstride.configuration.airMomentumDecay": "Air momentum decay",
+  "swiftstride.configuration.fallGravity": "Fall gravity",
+  "swiftstride.configuration.cameraElevation": "Camera elevation",
+  "swiftstride.configuration.cameraAutoFollow": "Camera auto-follow speed"
 }

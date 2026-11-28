@@ -26,6 +26,7 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue DOUBLE_JUMP_ENABLED;
     public static final ModConfigSpec.IntValue AIR_JUMPS;
     public static final ModConfigSpec.DoubleValue DOUBLE_JUMP_VELOCITY;
+    public static final ModConfigSpec.DoubleValue FALL_GRAVITY;
 
     // --- Dodge ---
     public static final ModConfigSpec.IntValue DODGE_TICKS;
@@ -77,19 +78,21 @@ public final class Config {
                 .defineInRange("airJumps", 1, 0, 10);
         DOUBLE_JUMP_VELOCITY = BUILDER.comment("Upward velocity of the air jump (vanilla jump is 0.42).")
                 .defineInRange("velocity", 0.50, 0.1, 3.0);
+        FALL_GRAVITY = BUILDER.comment("Extra downward pull per tick while falling (vanilla gravity is 0.08). Makes jumps snappier. 0 = vanilla.")
+                .defineInRange("fallGravity", 0.03, 0.0, 1.0);
         BUILDER.pop();
 
         BUILDER.push("dodge");
         DODGE_TICKS = BUILDER.comment("Length of the dodge roll in ticks (20 ticks = 1 second).")
-                .defineInRange("durationTicks", 7, 1, 40);
+                .defineInRange("durationTicks", 8, 1, 40);
         DODGE_START_SPEED = BUILDER.comment("Speed at the start of the roll, blocks per tick.")
                 .defineInRange("startSpeed", 0.90, 0.05, 4.0);
         DODGE_END_SPEED = BUILDER.comment("Speed at the end of the roll, blocks per tick. Anything above run speed carries on as momentum.")
                 .defineInRange("endSpeed", 0.55, 0.0, 4.0);
-        DODGE_COOLDOWN_TICKS = BUILDER.comment("Ticks between dodges, counted from the start of the previous dodge.")
-                .defineInRange("cooldownTicks", 10, 0, 200);
+        DODGE_COOLDOWN_TICKS = BUILDER.comment("Ticks between dodges, counted from the start of the previous dodge. Equal to the duration lets you chain rolls back to back; pressing dodge in the last few ticks of a roll queues the next one.")
+                .defineInRange("cooldownTicks", 8, 0, 200);
         DODGE_IFRAME_TICKS = BUILDER.comment("Invincibility ticks from the start of the roll. Attacks, projectiles and explosions are ignored.")
-                .defineInRange("iframeTicks", 8, 0, 60);
+                .defineInRange("iframeTicks", 7, 0, 60);
         AIR_DODGE = BUILDER.comment("Allow dodging while airborne (once per jump). An air dodge is a level dash that holds your height.")
                 .define("airDodge", true);
         BUILDER.pop();

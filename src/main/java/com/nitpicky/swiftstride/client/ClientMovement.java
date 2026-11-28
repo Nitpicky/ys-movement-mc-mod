@@ -8,6 +8,7 @@ import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
@@ -46,6 +47,9 @@ public final class ClientMovement {
     private static long lastDodgeTick = Long.MIN_VALUE / 2;
     private static boolean airDodgeUsed;
     private static long clientTicks;
+    /** A dodge pressed near the end of the current one, started as soon as it ends. */
+    private static boolean dodgeQueued;
+    private static final int DODGE_BUFFER_TICKS = 5;
 
     private static int airJumpsUsed;
     private static boolean wasJumpDown;
@@ -63,6 +67,7 @@ public final class ClientMovement {
     private static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         controlling = false;
         dodgeTicksLeft = 0;
+        dodgeQueued = false;
         airJumpsUsed = 0;
         wasJumpDown = false;
     }
@@ -148,10 +153,14 @@ public final class ClientMovement {
                 dodgeTicksLeft = 0;
             } else {
                 input.jumping = false;
-                if (!onGround) vy = Math.max(vy, 0.0); // air dash holds its height
+                if (!onGround) vy = Math.max(vy, -0.05); // air dash floats instead of dropping
             }
         } else {
             steer(player, onGround, hasWish, runSpeed);
+            if (!onGround && vy < 0 && !player.hasEffect(MobEffects.SLOW_FALLING)) {
+                // Heavier on the way down: a quick, punchy jump arc rather than a floaty one.
+                vy -= Config.FALL_GRAVITY.get();
+            }
 
             if (jumpPressed && !onGround) {
                 vy = tryAirJump(player, vy, runSpeed);
@@ -278,10 +287,19 @@ public final class ClientMovement {
         while (SwiftStrideClient.DODGE.consumeClick()) {
             if (player != null && mc.screen == null) tryDodge(player);
         }
+        if (dodgeQueued && dodgeTicksLeft == 0) {
+            dodgeQueued = false;
+            if (player != null) tryDodge(player);
+        }
     }
 
     private static void tryDodge(LocalPlayer player) {
-        if (dodgeTicksLeft > 0 || !canControl(player)) return;
+        if (dodgeTicksLeft > 0) {
+            // Pressed during the roll: chain straight into the next one.
+            if (dodgeTicksLeft <= DODGE_BUFFER_TICKS) dodgeQueued = true;
+            return;
+        }
+        if (!canControl(player)) return;
         if (clientTicks - lastDodgeTick < Config.DODGE_COOLDOWN_TICKS.get()) return;
         if (!player.onGround()) {
             if (!Config.AIR_DODGE.get() || airDodgeUsed) return;

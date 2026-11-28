@@ -11,7 +11,13 @@ public final class ClientConfig {
             .define("actionCameraOnByDefault", true);
     public static final ModConfigSpec.DoubleValue CAMERA_DISTANCE = BUILDER
             .comment("Distance of the action camera behind the player (vanilla third person is 4).")
-            .defineInRange("cameraDistance", 5.0, 1.0, 16.0);
+            .defineInRange("cameraDistance", 6.5, 1.0, 16.0);
+    public static final ModConfigSpec.DoubleValue CAMERA_ELEVATION = BUILDER
+            .comment("Degrees the camera looks down past where you aim, which lifts it above the character.")
+            .defineInRange("cameraElevation", 12.0, 0.0, 45.0);
+    public static final ModConfigSpec.DoubleValue CAMERA_AUTO_FOLLOW = BUILDER
+            .comment("How fast the camera swings in behind you while you run sideways and leave the mouse alone, in degrees per second. 0 = off.")
+            .defineInRange("cameraAutoFollow", 110.0, 0.0, 720.0);
     public static final ModConfigSpec.DoubleValue TURN_SPEED = BUILDER
             .comment("How fast the character turns to face its running direction, in degrees per second.")
             .defineInRange("turnSpeed", 1080.0, 90.0, 10000.0);

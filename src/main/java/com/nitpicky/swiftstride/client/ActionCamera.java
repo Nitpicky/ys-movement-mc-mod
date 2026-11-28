@@ -41,6 +41,10 @@ public final class ActionCamera {
     private static float facing;
     private static float targetFacing;
     private static float lastSetYaw;
+    private static float realPitch;
+    private static long lastMouseNanos;
+    /** Seconds without mouse input before the camera starts swinging behind you. */
+    private static final float AUTO_FOLLOW_DELAY = 0.6F;
     private static long lastFrameNanos;
     private static LocalPlayer trackedPlayer;
     private static CameraType previousCameraType = CameraType.FIRST_PERSON;
@@ -144,6 +148,18 @@ public final class ActionCamera {
         float dt = lastFrameNanos == 0 ? 0F : Math.min((nanos - lastFrameNanos) / 1.0E9F, 0.1F);
         lastFrameNanos = nanos;
         if (mc.isPaused()) dt = 0F;
+        if (Math.abs(mouseDelta) > 0.01F) lastMouseNanos = nanos;
+
+        // Swing in behind the character while it runs across the screen, as long as the
+        // mouse is left alone. Strongest when running sideways, zero when running at or away
+        // from the camera, so running toward the camera doesn't flip it around.
+        double follow = ClientConfig.CAMERA_AUTO_FOLLOW.get();
+        boolean moving = player.getDeltaMovement().horizontalDistanceSqr() > 0.01;
+        if (follow > 0 && moving && (nanos - lastMouseNanos) / 1.0E9F > AUTO_FOLLOW_DELAY) {
+            float diff = Mth.wrapDegrees(facing - cameraYaw);
+            float side = Math.abs(Mth.sin(diff * (float) (Math.PI / 180.0)));
+            cameraYaw += Math.signum(diff) * (float) (follow * dt) * side;
+        }
 
         if (ClientConfig.FACE_CAMERA_ON_INTERACT.get() && mc.screen == null
                 && (mc.options.keyAttack.isDown() || mc.options.keyUse.isDown())) {
@@ -158,6 +174,10 @@ public final class ActionCamera {
         // Aim the pick ray down the centre of the screen until the camera is set up.
         player.setYRot(cameraYaw);
         player.yRotO = cameraYaw;
+        realPitch = player.getXRot();
+        float camPitch = cameraPitch();
+        player.setXRot(camPitch);
+        player.xRotO = camPitch;
         swapped = true;
     }
 
@@ -170,6 +190,7 @@ public final class ActionCamera {
             cameraYaw += player.getYRot() - cameraYaw;
         }
         event.setYaw(cameraYaw);
+        event.setPitch(cameraPitch());
         restoreIfSwapped(player);
     }
 
@@ -181,6 +202,8 @@ public final class ActionCamera {
     private static void restoreIfSwapped(LocalPlayer player) {
         if (!swapped) return;
         swapped = false;
+        player.setXRot(realPitch);
+        player.xRotO = realPitch;
         applyFacing(player);
     }
 
@@ -232,6 +255,11 @@ public final class ActionCamera {
         int cx = event.getGuiGraphics().guiWidth() / 2;
         int cy = event.getGuiGraphics().guiHeight() / 2;
         event.getGuiGraphics().fill(cx - 1, cy - 1, cx + 1, cy + 1, 0xC0FFFFFF);
+    }
+
+    /** Camera pitch: where you aim plus the elevation offset, so the camera sits above the character. */
+    private static float cameraPitch() {
+        return Mth.clamp(realPitch + ClientConfig.CAMERA_ELEVATION.get().floatValue(), -90F, 90F);
     }
 
     /** Returns the angle equal to {@code yaw} (mod 360) that is closest to {@code reference}. */
