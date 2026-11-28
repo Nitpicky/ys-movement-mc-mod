@@ -15,9 +15,15 @@ public final class ClientConfig {
     public static final ModConfigSpec.DoubleValue CAMERA_ELEVATION = BUILDER
             .comment("Degrees the camera looks down past where you aim, which lifts it above the character.")
             .defineInRange("cameraElevation", 12.0, 0.0, 45.0);
+    public static final ModConfigSpec.BooleanValue CAMERA_AUTO_FOLLOW_ENABLED = BUILDER
+            .comment("Let the camera swing in behind you on its own while you run. Also toggled in game with the 'Toggle camera auto-follow' key.")
+            .define("cameraAutoFollowEnabled", true);
     public static final ModConfigSpec.DoubleValue CAMERA_AUTO_FOLLOW = BUILDER
-            .comment("How fast the camera swings in behind you while you run sideways and leave the mouse alone, in degrees per second. 0 = off.")
-            .defineInRange("cameraAutoFollow", 110.0, 0.0, 720.0);
+            .comment("Top speed of the auto-follow swing, in degrees per second, reached when running straight across the screen.")
+            .defineInRange("cameraAutoFollowSpeed", 80.0, 0.0, 720.0);
+    public static final ModConfigSpec.BooleanValue FADE_WHEN_CLOSE = BUILDER
+            .comment("Fade the character out when the camera gets pushed in close to it.")
+            .define("fadeCharacterWhenClose", true);
     public static final ModConfigSpec.DoubleValue TURN_SPEED = BUILDER
             .comment("How fast the character turns to face its running direction, in degrees per second.")
             .defineInRange("turnSpeed", 1080.0, 90.0, 10000.0);

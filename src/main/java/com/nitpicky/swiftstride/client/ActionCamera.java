@@ -1,10 +1,16 @@
 package com.nitpicky.swiftstride.client;
 
 import com.nitpicky.swiftstride.ClientConfig;
+import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -45,6 +51,19 @@ public final class ActionCamera {
     private static long lastMouseNanos;
     /** Seconds without mouse input before the camera starts swinging behind you. */
     private static final float AUTO_FOLLOW_DELAY = 0.6F;
+    /** Seconds for the auto-follow to fade fully in once it starts. */
+    private static final float AUTO_FOLLOW_RAMP = 0.8F;
+    /** Time constant (seconds) for easing the auto-follow swing speed. */
+    private static final float AUTO_FOLLOW_SMOOTHING = 0.35F;
+    private static float followRate;
+
+    /** Smoothed camera distance (world units) and when it was last updated. */
+    private static float smoothedDistance = -1F;
+    private static long lastZoomNanos;
+    /** Radius of the probe used to see walls coming, wider than vanilla's so we start easing in early. */
+    private static final double ZOOM_PROBE = 0.3;
+    private static final float ZOOM_IN_SPEED = 14F;
+    private static final float ZOOM_OUT_SPEED = 3.5F;
     private static long lastFrameNanos;
     private static LocalPlayer trackedPlayer;
     private static CameraType previousCameraType = CameraType.FIRST_PERSON;
@@ -115,6 +134,9 @@ public final class ActionCamera {
         lastSetYaw = cameraYaw;
         lastFrameNanos = 0;
         swapped = false;
+        followRate = 0F;
+        smoothedDistance = -1F;
+        lastZoomNanos = 0;
     }
 
     private static boolean canDecouple(LocalPlayer player) {
@@ -153,13 +175,22 @@ public final class ActionCamera {
         // Swing in behind the character while it runs across the screen, as long as the
         // mouse is left alone. Strongest when running sideways, zero when running at or away
         // from the camera, so running toward the camera doesn't flip it around.
-        double follow = ClientConfig.CAMERA_AUTO_FOLLOW.get();
+        // The swing speed itself is eased (it ramps in after the mouse goes idle and glides
+        // between speeds) so the camera never jerks into or out of a follow.
+        double follow = ClientConfig.CAMERA_AUTO_FOLLOW_ENABLED.get() ? ClientConfig.CAMERA_AUTO_FOLLOW.get() : 0.0;
         boolean moving = player.getDeltaMovement().horizontalDistanceSqr() > 0.01;
-        if (follow > 0 && moving && (nanos - lastMouseNanos) / 1.0E9F > AUTO_FOLLOW_DELAY) {
+        float idle = (nanos - lastMouseNanos) / 1.0E9F - AUTO_FOLLOW_DELAY;
+        float desiredRate = 0F;
+        if (follow > 0 && moving && idle > 0F) {
             float diff = Mth.wrapDegrees(facing - cameraYaw);
-            float side = Math.abs(Mth.sin(diff * (float) (Math.PI / 180.0)));
-            cameraYaw += Math.signum(diff) * (float) (follow * dt) * side;
+            float side = Mth.sin(diff * (float) (Math.PI / 180.0)); // signed, 0 at 0 and 180 degrees
+            float rampIn = Mth.clamp(idle / AUTO_FOLLOW_RAMP, 0F, 1F);
+            rampIn = rampIn * rampIn * (3F - 2F * rampIn); // smoothstep
+            desiredRate = (float) follow * side * rampIn;
         }
+        if (Math.abs(mouseDelta) > 0.01F) followRate = 0F;
+        followRate += (desiredRate - followRate) * (1F - (float) Math.exp(-dt / AUTO_FOLLOW_SMOOTHING));
+        cameraYaw += followRate * dt;
 
         if (ClientConfig.FACE_CAMERA_ON_INTERACT.get() && mc.screen == null
                 && (mc.options.keyAttack.isDown() || mc.options.keyUse.isDown())) {
@@ -217,16 +248,85 @@ public final class ActionCamera {
         lastSetYaw = facing;
     }
 
+    /**
+     * Eases the camera in and out when walls get between it and the character. We probe a bit
+     * wider than vanilla's own collision check, so the camera usually starts gliding in before
+     * vanilla would have to snap it, and glides back out slowly once the way is clear.
+     */
     private static void onCameraDistance(CalculateDetachedCameraDistanceEvent event) {
-        if (active && !event.isCameraFlipped()) {
-            event.setDistance(ClientConfig.CAMERA_DISTANCE.get().floatValue());
+        if (!active || event.isCameraFlipped()) return;
+        float scale = Math.max(0.05F, event.getEntityScalingFactor());
+        float desired = ClientConfig.CAMERA_DISTANCE.get().floatValue() * scale;
+
+        Camera camera = event.getCamera();
+        float target = clipDistance(camera, desired);
+
+        long nanos = System.nanoTime();
+        float dt = lastZoomNanos == 0 ? 0F : Math.min((nanos - lastZoomNanos) / 1.0E9F, 0.1F);
+        lastZoomNanos = nanos;
+        if (smoothedDistance < 0F || dt == 0F) {
+            smoothedDistance = target;
+        } else {
+            float speed = target < smoothedDistance ? ZOOM_IN_SPEED : ZOOM_OUT_SPEED;
+            smoothedDistance += (target - smoothedDistance) * (1F - (float) Math.exp(-speed * dt));
         }
+        // Vanilla still clamps to its own (thinner) collision check after this, so the camera
+        // can never end up inside a wall even while easing.
+        event.setDistance(smoothedDistance / scale);
+    }
+
+    private static float clipDistance(Camera camera, float maxDistance) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return maxDistance;
+        Vec3 origin = camera.getPosition();
+        Vector3f fwd = camera.getLookVector();
+        Vec3 back = new Vec3(-fwd.x(), -fwd.y(), -fwd.z());
+        float best = maxDistance;
+        for (int i = 0; i < 8; i++) {
+            double ox = ((i & 1) * 2 - 1) * ZOOM_PROBE;
+            double oy = ((i >> 1 & 1) * 2 - 1) * ZOOM_PROBE;
+            double oz = ((i >> 2 & 1) * 2 - 1) * ZOOM_PROBE;
+            Vec3 from = origin.add(ox, oy, oz);
+            Vec3 to = from.add(back.scale(maxDistance));
+            HitResult hit = mc.level.clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, camera.getEntity()));
+            if (hit.getType() != HitResult.Type.MISS) {
+                float d = (float) Math.sqrt(hit.getLocation().distanceToSqr(origin));
+                if (d < best) best = d;
+            }
+        }
+        return Math.max(0.3F, best - 0.15F);
+    }
+
+    /** Called by the key binding and the config: turns the auto-follow on or off and saves it. */
+    public static void toggleAutoFollow() {
+        boolean enabled = !ClientConfig.CAMERA_AUTO_FOLLOW_ENABLED.get();
+        ClientConfig.CAMERA_AUTO_FOLLOW_ENABLED.set(enabled);
+        ClientConfig.CAMERA_AUTO_FOLLOW_ENABLED.save();
+        followRate = 0F;
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null) {
+            player.displayClientMessage(Component.translatable(enabled
+                    ? "message.swiftstride.auto_follow_on" : "message.swiftstride.auto_follow_off"), true);
+        }
+    }
+
+    /** Distance from the camera to the middle of the character, for the fade when it gets close. */
+    public static double cameraDistanceTo(LocalPlayer player) {
+        Camera camera = Minecraft.getInstance().gameRenderer.getMainCamera();
+        return camera.getPosition().distanceTo(player.getBoundingBox().getCenter());
+    }
+
+    public static boolean isActive() {
+        return active;
     }
 
     private static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         while (SwiftStrideClient.TOGGLE_CAMERA.consumeClick()) {
             toggle();
+        }
+        while (SwiftStrideClient.TOGGLE_AUTO_FOLLOW.consumeClick()) {
+            toggleAutoFollow();
         }
         if (pendingDefaultEnable && mc.player != null) {
             pendingDefaultEnable = false;

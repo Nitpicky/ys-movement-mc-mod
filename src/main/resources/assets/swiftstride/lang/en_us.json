@@ -37,7 +37,6 @@
   "swiftstride.configuration.airMomentumDecay": "Air momentum decay",
   "swiftstride.configuration.fallGravity": "Fall gravity",
   "swiftstride.configuration.cameraElevation": "Camera elevation",
-  "swiftstride.configuration.cameraAutoFollow": "Camera auto-follow speed",
   "swiftstride.configuration.sprintSpeed": "Sprint speed",
   "swiftstride.configuration.movement": "Movement",
   "swiftstride.configuration.roll": "Roll",
@@ -54,5 +53,11 @@
   "swiftstride.configuration.dodgeRoll": "Roll",
   "swiftstride.configuration.sprintReverseTurnRate": "Sprint U-turn turn rate",
   "swiftstride.configuration.steerRate": "Roll steering",
-  "swiftstride.configuration.steerBrake": "Roll brake when steering against it"
+  "swiftstride.configuration.steerBrake": "Roll brake when steering against it",
+  "key.swiftstride.toggle_auto_follow": "Toggle camera auto-follow",
+  "message.swiftstride.auto_follow_on": "Camera auto-follow: ON",
+  "message.swiftstride.auto_follow_off": "Camera auto-follow: OFF",
+  "swiftstride.configuration.cameraAutoFollowEnabled": "Camera auto-follow",
+  "swiftstride.configuration.cameraAutoFollowSpeed": "Camera auto-follow speed",
+  "swiftstride.configuration.fadeCharacterWhenClose": "Fade character when camera is close"
 }
