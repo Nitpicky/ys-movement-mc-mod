@@ -94,7 +94,7 @@ public final class Config {
         DODGE_IFRAME_TICKS = BUILDER.comment("Invincibility ticks from the start of the roll. Attacks, projectiles and explosions are ignored.")
                 .defineInRange("iframeTicks", 7, 0, 60);
         AIR_DODGE = BUILDER.comment("Allow dodging while airborne (once per jump). An air dodge is a level dash that holds your height.")
-                .define("airDodge", true);
+                .define("allowAirDodge", true);
         BUILDER.pop();
 
         BUILDER.push("perfectDodge");

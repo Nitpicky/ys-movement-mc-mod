@@ -30,7 +30,6 @@
   "swiftstride.configuration.endSpeed": "End speed",
   "swiftstride.configuration.cooldownTicks": "Cooldown (ticks)",
   "swiftstride.configuration.iframeTicks": "Invincibility (ticks)",
-  "swiftstride.configuration.airDodge": "Air dodge",
   "swiftstride.configuration.perfectDodge": "Perfect dodge",
   "swiftstride.configuration.windowTicks": "Timing window (ticks)",
   "swiftstride.configuration.radius": "Radius",
@@ -45,5 +44,6 @@
   "swiftstride.configuration.airMomentumDecay": "Air momentum decay",
   "swiftstride.configuration.fallGravity": "Fall gravity",
   "swiftstride.configuration.cameraElevation": "Camera elevation",
-  "swiftstride.configuration.cameraAutoFollow": "Camera auto-follow speed"
+  "swiftstride.configuration.cameraAutoFollow": "Camera auto-follow speed",
+  "swiftstride.configuration.allowAirDodge": "Air dodge"
 }
