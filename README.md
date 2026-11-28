@@ -4,7 +4,7 @@ A NeoForge mod for Minecraft 1.21.1 that gives the player fast, responsive actio
 
 ## Features
 
-- **Run**: a fast, slidey ground run with momentum. Turns carve and drift instead of snapping, you slide a little when you let go, and speed from a dodge or a fall carries on and bleeds off slowly. Speed and Slowness effects still apply. Sneaking, swimming, ladders, flying and elytra keep vanilla movement.
+- **Run**: a fast, slidey ground run with momentum. Turns carve and drift instead of snapping, you slide a little when you let go, and speed from a dodge or a fall carries on and bleeds off slowly. Sprint works like vanilla (sprint key or double-tap forward) but is a faster Ys-style dash that carves wider turns. Speed and Slowness effects still apply. Sneaking, swimming, ladders, flying and elytra keep vanilla movement.
 - **Dodge roll**: a quick roll in the direction you are holding (or the way you face). Press dodge again near the end of a roll to chain straight into the next one. In the air it becomes a floating dash (once per jump), and jumping out of a roll keeps its speed. You are invincible to attacks, projectiles and explosions for the first few ticks. Other players see you roll too.
 - **Perfect dodge (Flash Move)**: dodge right as an attack is about to land and time slows for nearby enemies. They are nearly frozen, can't hit you, projectiles crawl, and your hits do bonus damage. It triggers when a hit would have landed during the timing window, or when you dodge while a projectile is on course, a bow is drawn at you, a creeper is about to blow, or an enemy is in melee reach.
 - **Double jump**: jump again in mid-air, and steer the second jump in any direction. It resets fall damage. Falls are a little heavier than vanilla for a punchier jump arc. Off for players who can fly.
@@ -18,6 +18,7 @@ All keys can be rebound under Options > Controls > Key Binds > Swift Stride.
 | --- | --- |
 | Dodge roll | Left Alt |
 | Toggle action camera | F6 |
+| Sprint | Vanilla sprint key, or double-tap forward |
 | Double jump | Jump (Space) while in the air |
 
 Pressing F5 also leaves the action camera.

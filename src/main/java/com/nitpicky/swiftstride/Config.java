@@ -12,6 +12,8 @@ public final class Config {
 
     // --- Run ---
     public static final ModConfigSpec.DoubleValue RUN_SPEED;
+    public static final ModConfigSpec.DoubleValue SPRINT_SPEED;
+    public static final ModConfigSpec.DoubleValue SPRINT_TURN_FACTOR;
     public static final ModConfigSpec.DoubleValue GROUND_ACCELERATION;
     public static final ModConfigSpec.DoubleValue GROUND_DECELERATION;
     public static final ModConfigSpec.DoubleValue AIR_ACCELERATION;
@@ -50,7 +52,11 @@ public final class Config {
     static {
         BUILDER.push("run");
         RUN_SPEED = BUILDER.comment("Ground run speed in blocks per tick at base movement speed (vanilla walk is about 0.22, sprint about 0.28). Scales with Speed/Slowness effects.")
-                .defineInRange("runSpeed", 0.34, 0.05, 2.0);
+                .defineInRange("baseRunSpeed", 0.30, 0.05, 2.0);
+        SPRINT_SPEED = BUILDER.comment("Sprint speed in blocks per tick. Sprint starts like vanilla: the sprint key or double-tapping forward.")
+                .defineInRange("sprintSpeed", 0.42, 0.05, 2.0);
+        SPRINT_TURN_FACTOR = BUILDER.comment("Turn rate multiplier while sprinting. Below 1 makes sprint turns carve wider.")
+                .defineInRange("sprintTurnFactor", 0.6, 0.05, 1.0);
         GROUND_ACCELERATION = BUILDER.comment("Speed gained per tick on the ground until you reach run speed.")
                 .defineInRange("groundAcceleration", 0.07, 0.005, 2.0);
         GROUND_DECELERATION = BUILDER.comment("Speed lost per tick on the ground with no input. Lower slides further before stopping.")

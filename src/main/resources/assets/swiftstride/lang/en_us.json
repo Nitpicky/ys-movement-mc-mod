@@ -15,7 +15,6 @@
   "swiftstride.configuration.rollAnimation": "Roll animation",
   "swiftstride.configuration.flashScreenEffect": "Perfect dodge screen effect",
   "swiftstride.configuration.run": "Run",
-  "swiftstride.configuration.runSpeed": "Run speed",
   "swiftstride.configuration.groundAcceleration": "Ground acceleration",
   "swiftstride.configuration.groundDeceleration": "Ground deceleration",
   "swiftstride.configuration.airAcceleration": "Air acceleration",
@@ -45,5 +44,8 @@
   "swiftstride.configuration.fallGravity": "Fall gravity",
   "swiftstride.configuration.cameraElevation": "Camera elevation",
   "swiftstride.configuration.cameraAutoFollow": "Camera auto-follow speed",
-  "swiftstride.configuration.allowAirDodge": "Air dodge"
+  "swiftstride.configuration.allowAirDodge": "Air dodge",
+  "swiftstride.configuration.baseRunSpeed": "Run speed",
+  "swiftstride.configuration.sprintSpeed": "Sprint speed",
+  "swiftstride.configuration.sprintTurnFactor": "Sprint turn factor"
 }

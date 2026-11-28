@@ -52,6 +52,13 @@ public final class ClientMovement {
     private static final int DODGE_BUFFER_TICKS = 5;
 
     private static int airJumpsUsed;
+
+    /** Vanilla's double-tap window for sprinting, in ticks. */
+    private static final int DOUBLE_TAP_TICKS = 7;
+    private static final double VANILLA_SPRINT_BONUS = 1.3;
+    private static boolean wasForwardDown;
+    private static int forwardTapTimer;
+    private static int noInputTicks;
     private static boolean wasJumpDown;
 
     public static void register(IEventBus bus) {
@@ -109,6 +116,8 @@ public final class ClientMovement {
             input.forwardImpulse = (float) (-wishX * fs + wishZ * fc);
         }
 
+        boolean wantSprint = updateSprintInput(player, hasWish);
+
         boolean jumpDown = input.jumping;
         boolean jumpPressed = jumpDown && !wasJumpDown;
         wasJumpDown = jumpDown;
@@ -135,8 +144,14 @@ public final class ClientMovement {
             velZ = dm.z;
         }
 
+        // Keep vanilla's sprint flag in sync so sprint FOV, particles, hunger and sprint-hit
+        // knockback still work. Vanilla's own +30% is divided back out: the speed is ours.
+        if (wantSprint && !player.isSprinting()) player.setSprinting(true);
+        if (!wantSprint && player.isSprinting()) player.setSprinting(false);
+        boolean sprinting = player.isSprinting();
         double speedScale = player.getAttributeValue(Attributes.MOVEMENT_SPEED) / BASE_MOVEMENT_SPEED;
-        double runSpeed = Config.RUN_SPEED.get() * speedScale;
+        if (sprinting) speedScale /= VANILLA_SPRINT_BONUS;
+        double runSpeed = (sprinting ? Config.SPRINT_SPEED.get() : Config.RUN_SPEED.get()) * speedScale;
         double vy = dm.y;
 
         boolean onGround = player.onGround();
@@ -156,7 +171,7 @@ public final class ClientMovement {
                 if (!onGround) vy = Math.max(vy, -0.05); // air dash floats instead of dropping
             }
         } else {
-            steer(player, onGround, hasWish, runSpeed);
+            steer(player, onGround, hasWish, runSpeed, sprinting);
             if (!onGround && vy < 0 && !player.hasEffect(MobEffects.SLOW_FALLING)) {
                 // Heavier on the way down: a quick, punchy jump arc rather than a floaty one.
                 vy -= Config.FALL_GRAVITY.get();
@@ -173,7 +188,8 @@ public final class ClientMovement {
 
         player.setDeltaMovement(velX, vy, velZ);
         input.leftImpulse = 0F;
-        input.forwardImpulse = 0F;
+        // A tiny forward impulse (adds no real speed) stops vanilla from cancelling the sprint flag.
+        input.forwardImpulse = sprinting ? 1.0E-4F : 0F;
 
         // Vanilla multiplies horizontal velocity by this after moving.
         float f = player.onGround() ? blockFriction(player) * 0.91F : 0.91F;
@@ -186,7 +202,7 @@ public final class ClientMovement {
      * the input at a limited rate (so turns drift and carve instead of snapping), and speed above
      * the run speed bleeds off slowly, so dodges and jumps keep their momentum.
      */
-    private static void steer(LocalPlayer player, boolean onGround, boolean hasWish, double runSpeed) {
+    private static void steer(LocalPlayer player, boolean onGround, boolean hasWish, double runSpeed, boolean sprinting) {
         double speed = Math.sqrt(velX * velX + velZ * velZ);
         double grip = 1.0;
         if (onGround) {
@@ -211,6 +227,7 @@ public final class ClientMovement {
 
         // Rotate the current heading toward the input.
         double turnRate = (onGround ? Config.GROUND_TURN_RATE.get() : Config.AIR_TURN_RATE.get()) * grip;
+        if (sprinting) turnRate *= Config.SPRINT_TURN_FACTOR.get(); // a sprint carves wider turns
         double headX = dirX, headZ = dirZ;
         if (speed > 0.02) {
             double curAngle = Math.atan2(velZ, velX);
@@ -235,6 +252,31 @@ public final class ClientMovement {
         }
         velX = headX * speed;
         velZ = headZ * speed;
+    }
+
+    /**
+     * Sprint is started the vanilla way: hold the sprint key (respects toggle sprint) or
+     * double-tap forward. It lasts until you let go of the movement keys, sneak, use an item
+     * or run out of food.
+     */
+    private static boolean updateSprintInput(LocalPlayer player, boolean hasWish) {
+        Minecraft mc = Minecraft.getInstance();
+        boolean forwardDown = mc.options.keyUp.isDown();
+        boolean tapped = false;
+        if (forwardDown && !wasForwardDown) {
+            tapped = forwardTapTimer > 0;
+            forwardTapTimer = DOUBLE_TAP_TICKS;
+        } else if (forwardTapTimer > 0) {
+            forwardTapTimer--;
+        }
+        wasForwardDown = forwardDown;
+
+        noInputTicks = hasWish ? 0 : noInputTicks + 1;
+        boolean canSprint = (player.getFoodData().getFoodLevel() > 6 || player.getAbilities().mayfly)
+                && !player.isShiftKeyDown() && !player.isUsingItem();
+        if (!canSprint || noInputTicks > 1) return false;
+        if (player.isSprinting()) return true;
+        return hasWish && (mc.options.keySprint.isDown() || tapped);
     }
 
     private static double tryAirJump(LocalPlayer player, double vy, double runSpeed) {
