@@ -46,6 +46,7 @@ public class SwiftStrideClient {
         CartoonAnimator.register(game);
         SwordComboClient.register(game);
         LockOn.register(game);
+        SpearComboClient.register(game);
         FlashEffect.register(game);
         CharacterFade.register(game);
     }

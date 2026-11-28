@@ -23,6 +23,7 @@ public final class SwordCombo {
     }
 
     public static boolean isSword(ItemStack stack) {
-        return !stack.isEmpty() && (stack.getItem() instanceof SwordItem || stack.is(ItemTags.SWORDS));
+        if (stack.isEmpty() || stack.getItem() instanceof com.nitpicky.swiftstride.item.SpearItem) return false;
+        return stack.getItem() instanceof SwordItem || stack.is(ItemTags.SWORDS);
     }
 }

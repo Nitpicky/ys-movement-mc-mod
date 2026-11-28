@@ -117,9 +117,10 @@ public final class ClientMovement {
         boolean hasWish = wishX * wishX + wishZ * wishZ > 1.0E-4;
 
         if (camera) {
-            if (hasWish && !SwordComboClient.isAttacking()) {
+            boolean locked = SwordComboClient.isAttacking() || SpearComboClient.isControlling();
+            if (hasWish && !locked) {
                 ActionCamera.setTargetFacing((float) (Mth.atan2(-wishX, wishZ) * RAD_TO_DEG));
-            } else if (!hasWish && !SwordComboClient.isAttacking() && dodgeTicksLeft == 0) {
+            } else if (!hasWish && !locked && dodgeTicksLeft == 0) {
                 float lock = LockOn.yawToTarget(player, 1F);
                 if (!Float.isNaN(lock)) ActionCamera.setTargetFacing(lock); // stand facing the target
             }
@@ -172,7 +173,14 @@ public final class ClientMovement {
 
         boolean onGround = player.onGround();
 
-        if (SwordComboClient.isAttacking() && dodgeTicksLeft == 0) {
+        Vec3 spearVel = SpearComboClient.isControlling() && dodgeTicksLeft == 0 ? SpearComboClient.velocity(player) : null;
+        if (spearVel != null) {
+            // The spear loop flies the player along its path (vault, kick-off, hang, dives).
+            velX = spearVel.x;
+            velZ = spearVel.z;
+            if (!Double.isNaN(spearVel.y)) vy = spearVel.y;
+            input.jumping = false;
+        } else if (SwordComboClient.isAttacking() && dodgeTicksLeft == 0) {
             // Locked into the swing: carried forward by the lunge, no steering, no jumping.
             double lunge = SwordComboClient.lungeSpeed();
             velX = SwordComboClient.dirX() * lunge;
@@ -409,6 +417,7 @@ public final class ClientMovement {
         dodgeInAir = !player.onGround();
         rollBrake = 1.0;
         SwordComboClient.cancel(); // dodging cancels a swing
+        SpearComboClient.cancel();
 
         double dx = wishX;
         double dz = wishZ;

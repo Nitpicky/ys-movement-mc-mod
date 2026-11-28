@@ -42,6 +42,8 @@ public final class CartoonAnimator {
     private static final class Pose {
         float influence;          // 0 = leave vanilla's limb rotations, 1 = use ours
         boolean forceArms;        // override the arms even while vanilla is swinging/using
+        boolean hasSpear;         // spear loop pose: the held spear is tilted to spearTipUp
+        float spearTipUp;         // radians above horizontal, body space
         float pivRx, pivY, pivZ;  // whole body: pitch around the hips, raise and forward shift (px)
         float pivRy;              // whole body: turn about the vertical (positive = toward the left)
         float bodyRy;
@@ -150,7 +152,14 @@ public final class CartoonAnimator {
         float rollR = ClientConfig.ROLL_ANIMATION.get() ? DodgeAnimations.rollProgress(p, partialTick) : -1F;
         float swingS = SwordComboClient.animProgress(p, partialTick);
         boolean air = !p.onGround();
-        if (swingS >= 0F) {
+        int spearPhase = SpearComboClient.animPhase(p);
+        float spearAge = spearPhase == com.nitpicky.swiftstride.combat.SpearMoves.NONE ? -1F : SpearComboClient.animAge(p, partialTick);
+        if (spearAge >= 0F) {
+            spearPose(pose, spearPhase, SpearComboClient.animStep(p), spearAge, p.level().getGameTime() + partialTick);
+            if (p.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT) pose.mirror();
+            pose.forceArms = true;
+            pose.hasSpear = true;
+        } else if (swingS >= 0F) {
             Pose base = new Pose();
             if (air) airPose(base, p, partialTick); else runPose(base, p, partialTick);
             swordPose(pose, SwordComboClient.animStep(p), swingS);
@@ -318,6 +327,87 @@ public final class CartoonAnimator {
         o.armY += 0.5F * impact;
         o.headY -= 0.8F * bump((s - 0.35F) / 0.3F);
         o.pivY -= step == 3 || step == 4 ? 0F : 1.0F * impact;      // sink into the stance
+    }
+
+    /** The spear loop, right-handed. Ported from the spear preview; ages are in ticks. */
+    private static void spearPose(Pose o, int phase, int step, float age, float time) {
+        o.influence = 1F;
+        o.armRRz = -0.08F;
+        switch (phase) {
+            case com.nitpicky.swiftstride.combat.SpearMoves.THRUST -> {
+                float k = age / com.nitpicky.swiftstride.combat.SpearMoves.THRUST_TICKS;
+                float w = ease(k / 0.35F), s = ease((k - 0.35F) / 0.13F), imp = bump((k - 0.35F) / 0.4F);
+                float big = step == 3 ? 1F : 0F;
+                o.armRRx = Mth.lerp(w, -0.7F, -1.1F) + (-1.57F + 1.1F) * s;   // pull back, then drive straight out
+                o.armRZ = -3F * w + (3F + 4F + 2F * big) * s;                 // and out of the shoulder
+                o.spearTipUp = 0.05F * (1F - s);
+                o.pivRx = Mth.lerp(w, 0F, -0.08F) + (0.3F + 0.15F * big) * s;
+                o.pivY = -1.2F * imp - big * 0.8F * imp;
+                o.armLRx = Mth.lerp(w, 0.1F, -0.6F) + 0.9F * s; o.armLRz = 0.2F + 0.3F * s;
+                o.legLRx = Mth.lerp(w, -0.25F, -0.5F) - 0.3F * s; o.legRRx = Mth.lerp(w, 0.2F, 0.3F) + 0.3F * s;
+                o.headY = -0.9F * bump((k - 0.4F) / 0.3F); o.headRx = -0.2F * s;
+            }
+            case com.nitpicky.swiftstride.combat.SpearMoves.VAULT -> {
+                float k = Math.min(1F, age / com.nitpicky.swiftstride.combat.SpearMoves.VAULT_TICKS), tk = bump(k);
+                o.pivRx = 0.35F * tk; o.legLRx = -1.6F * tk; o.legRRx = -1.3F * tk;
+                o.armLRx = -0.9F * tk; o.armLRz = 0.6F * tk;
+                o.armRRx = Mth.lerp(ease(k), -1.6F, -2.9F);
+                o.spearTipUp = Mth.lerp(ease((k - 0.4F) / 0.5F), 0.3F, -1.45F);   // turn the point down to land
+                o.headRx = 0.3F * tk; o.armY = 1.2F * tk;
+            }
+            case com.nitpicky.swiftstride.combat.SpearMoves.LAUNCH, com.nitpicky.swiftstride.combat.SpearMoves.BOUNCE -> {
+                int up = phase == com.nitpicky.swiftstride.combat.SpearMoves.LAUNCH
+                        ? com.nitpicky.swiftstride.combat.SpearMoves.LAUNCH_TICKS
+                        : com.nitpicky.swiftstride.combat.SpearMoves.BOUNCE_UP_TICKS;
+                if (age < up) {
+                    float b = bump(age / up);
+                    o.pivRx = -0.45F * b - 0.1F; o.armLRz = 1.0F; o.armLRx = -0.3F; o.armRRx = -2.6F;
+                    o.spearTipUp = -0.9F; o.legLRx = 0.4F * b; o.legRRx = 0.7F * b;
+                    o.headRx = 0.25F; o.headY = -1.2F * b; o.armY = 1.4F * b;
+                } else {
+                    hangPose(o, time);
+                }
+            }
+            case com.nitpicky.swiftstride.combat.SpearMoves.HANG -> hangPose(o, time);
+            case com.nitpicky.swiftstride.combat.SpearMoves.DIVE -> {
+                float k = Math.min(1F, age / com.nitpicky.swiftstride.combat.SpearMoves.DIVE_TICKS);
+                o.pivRx = Mth.lerp(k, 0.3F, 0.95F); o.armRRx = -2.2F; o.spearTipUp = -1.25F;
+                o.armLRx = 0.9F; o.armLRz = 0.4F; o.legLRx = 0.6F; o.legRRx = 0.35F;
+                o.headRx = -0.4F; o.headY = 0.8F; o.armY = -0.6F; o.armRZ = 2F;
+            }
+            case com.nitpicky.swiftstride.combat.SpearMoves.LANDED -> {
+                float imp = 1F - ease(age / 2.8F);
+                float beat = Mth.clamp(age / com.nitpicky.swiftstride.combat.SpearMoves.BEAT_TICK, 0F, 1F);
+                o.pivY = -4F * imp - 1.2F * beat; o.pivRx = 0.25F; o.armRRx = -0.6F; o.spearTipUp = -1.35F;
+                o.armLRx = -0.3F; o.armLRz = 0.7F; o.legLRx = -1.0F; o.legRRx = -0.7F;
+                o.legLRz = 0.2F; o.legRRz = -0.2F;
+                o.headY = -2.2F * imp - 0.4F * beat; o.armY = -1.2F * imp; o.headRx = 0.4F;
+            }
+            default -> { // FALL
+                float fl = Mth.sin(age * 1.5F) * 0.4F;
+                o.pivRx = -0.5F; o.armLRz = 1.4F; o.armLRx = -1.6F + fl; o.armRRx = -1.2F; o.spearTipUp = 0.4F;
+                o.legLRx = -0.5F + 0.6F * fl; o.legRRx = 0.5F - 0.6F * fl;
+                o.headY = 1.0F; o.armY = 1.5F; o.headRx = -0.3F;
+            }
+        }
+    }
+
+    private static void hangPose(Pose o, float time) {
+        float b = Mth.sin(time * 0.5F);
+        o.pivRx = 0.15F; o.armRRx = -2.8F; o.spearTipUp = -0.75F;
+        o.armLRx = -0.4F; o.armLRz = 0.9F; o.legLRx = -0.6F; o.legRRx = -0.2F;
+        o.headRx = 0.35F; o.pivY = 0.3F * b; o.headY = 0.5F * Mth.sin(time * 0.5F - 1F);
+    }
+
+    /**
+     * Extra pitch (radians, about the hand) for the held spear so its point sits at the pose's
+     * angle whatever the arm and body are doing, or NaN to leave the item alone. Assumes a
+     * handheld item points straight ahead when the arm hangs down.
+     */
+    public static float spearItemTilt(LivingEntity entity, float armXRot) {
+        Pose o = ACTIVE.get(entity.getId());
+        if (o == null || !o.hasSpear) return Float.NaN;
+        return -o.spearTipUp - armXRot - o.pivRx;
     }
 
     /** Wind up from neutral to a, then strike from a to b. */

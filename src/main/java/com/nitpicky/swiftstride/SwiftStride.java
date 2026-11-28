@@ -25,8 +25,10 @@ public class SwiftStride {
         // SERVER configs are synced to clients on login, so both sides read the same tuning.
         modContainer.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
         modEventBus.addListener(ModNetwork::register);
+        com.nitpicky.swiftstride.item.ModItems.register(modEventBus);
         DodgeServer.register(NeoForge.EVENT_BUS);
         ComboServer.register(NeoForge.EVENT_BUS);
+        com.nitpicky.swiftstride.server.SpearServer.register(NeoForge.EVENT_BUS);
     }
 
     public static ResourceLocation id(String path) {
