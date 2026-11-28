@@ -60,7 +60,7 @@ public final class ActionCamera {
     /** Smoothed camera distance (world units) and when it was last updated. */
     private static float smoothedDistance = -1F;
     private static long lastZoomNanos;
-    /** Radius of the probe used to see walls coming, wider than vanilla's so we start easing in early. */
+    /** Probe radius at the camera end, wider than vanilla's 0.1 so we start easing in early. */
     private static final double ZOOM_PROBE = 0.3;
     private static final float ZOOM_IN_SPEED = 14F;
     private static final float ZOOM_OUT_SPEED = 3.5F;
@@ -286,8 +286,10 @@ public final class ActionCamera {
             double ox = ((i & 1) * 2 - 1) * ZOOM_PROBE;
             double oy = ((i >> 1 & 1) * 2 - 1) * ZOOM_PROBE;
             double oz = ((i >> 2 & 1) * 2 - 1) * ZOOM_PROBE;
-            Vec3 from = origin.add(ox, oy, oz);
-            Vec3 to = from.add(back.scale(maxDistance));
+            // A cone: thin at the head (so hugging a wall doesn't start the probe inside it),
+            // wider at the camera end (so walls are seen a little before vanilla would snap).
+            Vec3 from = origin.add(ox * 0.33, oy * 0.33, oz * 0.33);
+            Vec3 to = origin.add(back.scale(maxDistance)).add(ox, oy, oz);
             HitResult hit = mc.level.clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, camera.getEntity()));
             if (hit.getType() != HitResult.Type.MISS) {
                 float d = (float) Math.sqrt(hit.getLocation().distanceToSqr(origin));
