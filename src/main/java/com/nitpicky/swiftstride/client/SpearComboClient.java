@@ -3,6 +3,7 @@ package com.nitpicky.swiftstride.client;
 import static com.nitpicky.swiftstride.combat.SpearMoves.*;
 
 import com.nitpicky.swiftstride.combat.SpearMoves;
+import com.nitpicky.swiftstride.combat.SpearSounds;
 import com.nitpicky.swiftstride.network.SpearPayload;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
@@ -40,6 +41,8 @@ public final class SpearComboClient {
     private static boolean queued;
     private static int recovery;
     private static boolean lastPerfect;
+    /** Dives landed in this loop, 1 on the first. */
+    private static int loops;
     private static double dirX, dirZ;
     private static LivingEntity target;
     private static Vec3 from = Vec3.ZERO;
@@ -103,7 +106,7 @@ public final class SpearComboClient {
             }
             case LANDED -> {
                 int off = Math.abs(t - BEAT_TICK);
-                if (off <= BEAT_WINDOW) {
+                if (off <= SpearMoves.beatWindow(loops)) {
                     lastPerfect = off <= BEAT_PERFECT;
                     startBounce(player);
                 } else {
@@ -125,6 +128,9 @@ public final class SpearComboClient {
         if (player == null) return;
         from = player.position();
         setAnim(player.getId(), p, s);
+        if (p == VAULT) loops = 0;
+        if (p == LANDED) loops++;
+        SpearSounds.phase(player.level(), player, p, s);
         PacketDistributor.sendToServer(new SpearPayload(p, s, target == null ? -1 : target.getId(),
                 (float) dirX, (float) dirZ));
     }
@@ -237,7 +243,8 @@ public final class SpearComboClient {
                 }
             }
             case LANDED -> {
-                if (t > BEAT_TICK + BEAT_WINDOW) fail(player); // missed the beat
+                if (t == BEAT_TICK) SpearSounds.beat(player.level(), player, loops);
+                if (t > BEAT_TICK + SpearMoves.beatWindow(loops)) fail(player); // missed the beat
             }
             case BOUNCE -> {
                 if (t >= BOUNCE_UP_TICKS + APEX_TICKS) startDive(player);

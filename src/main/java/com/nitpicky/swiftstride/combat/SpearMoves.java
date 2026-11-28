@@ -25,10 +25,19 @@ public final class SpearMoves {
     public static final int LAUNCH_TICKS = 10;
     public static final int HANG_TICKS = 15;
     public static final int DIVE_TICKS = 6;
-    /** Ticks after a dive lands where the press is perfectly on the beat, and the tolerances. */
-    public static final int BEAT_TICK = 7;
-    public static final int BEAT_WINDOW = 2;
-    public static final int BEAT_PERFECT = 0;
+    /**
+     * Ticks after a dive lands where the press is perfectly on the beat. The window either side
+     * starts wide on the first loop and narrows by a tick each loop, down to a floor.
+     */
+    public static final int BEAT_TICK = 8;
+    public static final int BEAT_WINDOW_START = 5;
+    public static final int BEAT_WINDOW_MIN = 2;
+    public static final int BEAT_PERFECT = 1;
+
+    /** Tolerance (ticks either side of the beat) for the given loop, 1 = first dive. */
+    public static int beatWindow(int loop) {
+        return Math.max(BEAT_WINDOW_MIN, BEAT_WINDOW_START - (loop - 1));
+    }
     public static final int BOUNCE_UP_TICKS = 8;
     public static final int APEX_TICKS = 2;
 
@@ -51,7 +60,7 @@ public final class SpearMoves {
             case LAUNCH -> LAUNCH_TICKS;
             case HANG -> HANG_TICKS;
             case DIVE -> DIVE_TICKS;
-            case LANDED -> BEAT_TICK + BEAT_WINDOW + 1;
+            case LANDED -> BEAT_TICK + BEAT_WINDOW_START + 1;
             case BOUNCE -> BOUNCE_UP_TICKS + APEX_TICKS;
             default -> 20;
         };

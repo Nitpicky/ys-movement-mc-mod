@@ -89,6 +89,7 @@ public final class SpearServer {
             default -> {}
         }
         if (phase != SpearMoves.NONE && phase != SpearMoves.THRUST) s.airborne = true;
+        com.nitpicky.swiftstride.combat.SpearSounds.phase(player.level(), player, phase, step);
         PacketDistributor.sendToPlayersTrackingEntity(player, new SpearAnimPayload(player.getId(), phase, step));
     }
 
@@ -160,10 +161,9 @@ public final class SpearServer {
         double y = target.getY() + target.getBbHeight();
         level.sendParticles(perfect ? ParticleTypes.ENCHANTED_HIT : ParticleTypes.CRIT,
                 target.getX(), y, target.getZ(), perfect ? 16 : 10, 0.3, 0.1, 0.3, 0.3);
+        // the pierce, for everyone (the smash itself is part of SpearSounds)
         level.playSound(null, target.getX(), y, target.getZ(), SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS,
-                1.0F, perfect ? 1.25F : 1.0F);
-        if (perfect) level.playSound(null, target.getX(), y, target.getZ(), SoundEvents.PLAYER_ATTACK_CRIT,
-                SoundSource.PLAYERS, 0.9F, 1.0F);
+                0.8F, perfect ? 1.25F : 1.0F);
     }
 
     private static boolean damage(ServerPlayer player, LivingEntity target, DamageSource source, ItemStack stack,
