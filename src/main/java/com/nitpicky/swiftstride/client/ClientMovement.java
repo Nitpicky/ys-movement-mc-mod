@@ -134,6 +134,8 @@ public final class ClientMovement {
         double runSpeed = Config.RUN_SPEED.get() * speedScale;
         double vy = dm.y;
 
+        boolean onGround = player.onGround();
+
         if (dodgeTicksLeft > 0) {
             int total = Config.DODGE_TICKS.get();
             double progress = 1.0 - (double) dodgeTicksLeft / total;
@@ -141,41 +143,17 @@ public final class ClientMovement {
             velX = dodgeDirX * speed;
             velZ = dodgeDirZ * speed;
             dodgeTicksLeft--;
-            input.jumping = false;
-        } else {
-            double targetX = wishX * runSpeed;
-            double targetZ = wishZ * runSpeed;
-            double accel;
-            double decel;
-            if (player.onGround()) {
-                accel = Config.GROUND_ACCELERATION.get();
-                decel = Config.GROUND_DECELERATION.get();
-                float friction = blockFriction(player);
-                if (friction > 0.6F) {
-                    // Slippery blocks keep their slide.
-                    double grip = Mth.clamp((1.0F - friction) / 0.4F, 0.05F, 1.0F);
-                    accel *= grip;
-                    decel *= grip;
-                }
+            if (onGround && input.jumping) {
+                // Jump out of the roll: the roll's speed carries into the jump.
+                dodgeTicksLeft = 0;
             } else {
-                accel = Config.AIR_ACCELERATION.get();
-                decel = Config.AIR_DECELERATION.get();
+                input.jumping = false;
+                if (!onGround) vy = Math.max(vy, 0.0); // air dash holds its height
             }
-            double dx = targetX - velX;
-            double dz = targetZ - velZ;
-            boolean speedingUp = hasWish && (velX * targetX + velZ * targetZ) >= 0
-                    && targetX * targetX + targetZ * targetZ >= velX * velX + velZ * velZ;
-            double step = speedingUp ? accel : accel + decel;
-            if (!hasWish) step = decel;
-            double dist = Math.sqrt(dx * dx + dz * dz);
-            if (dist > step) {
-                dx *= step / dist;
-                dz *= step / dist;
-            }
-            velX += dx;
-            velZ += dz;
+        } else {
+            steer(player, onGround, hasWish, runSpeed);
 
-            if (jumpPressed && !player.onGround()) {
+            if (jumpPressed && !onGround) {
                 vy = tryAirJump(player, vy, runSpeed);
                 if (vy != dm.y) {
                     // Swallow this press so vanilla doesn't also try to start elytra flight.
@@ -192,6 +170,62 @@ public final class ClientMovement {
         float f = player.onGround() ? blockFriction(player) * 0.91F : 0.91F;
         expectedX = velX * f;
         expectedZ = velZ * f;
+    }
+
+    /**
+     * Momentum model. Speed and direction are handled separately: the direction swings toward
+     * the input at a limited rate (so turns drift and carve instead of snapping), and speed above
+     * the run speed bleeds off slowly, so dodges and jumps keep their momentum.
+     */
+    private static void steer(LocalPlayer player, boolean onGround, boolean hasWish, double runSpeed) {
+        double speed = Math.sqrt(velX * velX + velZ * velZ);
+        double grip = 1.0;
+        if (onGround) {
+            float friction = blockFriction(player);
+            if (friction > 0.6F) grip = Mth.clamp((1.0F - friction) / 0.4F, 0.05F, 1.0F); // ice keeps its slide
+        }
+
+        if (!hasWish) {
+            double decel = (onGround ? Config.GROUND_DECELERATION.get() : Config.AIR_DECELERATION.get()) * grip;
+            double newSpeed = Math.max(0.0, speed - decel);
+            if (speed > 1.0E-6) {
+                velX *= newSpeed / speed;
+                velZ *= newSpeed / speed;
+            }
+            return;
+        }
+
+        double wishLen = Math.min(1.0, Math.sqrt(wishX * wishX + wishZ * wishZ));
+        double dirX = wishX / wishLen;
+        double dirZ = wishZ / wishLen;
+        double target = runSpeed * wishLen;
+
+        // Rotate the current heading toward the input.
+        double turnRate = (onGround ? Config.GROUND_TURN_RATE.get() : Config.AIR_TURN_RATE.get()) * grip;
+        double headX = dirX, headZ = dirZ;
+        if (speed > 0.02) {
+            double curAngle = Math.atan2(velZ, velX);
+            double wantAngle = Math.atan2(dirZ, dirX);
+            double diff = Mth.wrapDegrees((wantAngle - curAngle) * RAD_TO_DEG);
+            if (Math.abs(diff) > 100.0) {
+                // Hard reversal: scrub speed while swinging around.
+                speed = Math.max(0.0, speed - Config.REVERSE_BRAKE.get() * grip);
+            }
+            double step = Mth.clamp(diff, -turnRate, turnRate) / RAD_TO_DEG;
+            double angle = curAngle + step;
+            headX = Math.cos(angle);
+            headZ = Math.sin(angle);
+        }
+
+        if (speed < target) {
+            double accel = (onGround ? Config.GROUND_ACCELERATION.get() : Config.AIR_ACCELERATION.get()) * grip;
+            speed = Math.min(target, speed + accel);
+        } else {
+            double decay = onGround ? Config.GROUND_MOMENTUM_DECAY.get() : Config.AIR_MOMENTUM_DECAY.get();
+            speed = Math.max(target, speed - decay);
+        }
+        velX = headX * speed;
+        velZ = headZ * speed;
     }
 
     private static double tryAirJump(LocalPlayer player, double vy, double runSpeed) {

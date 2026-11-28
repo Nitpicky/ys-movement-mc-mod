@@ -2,13 +2,11 @@
   "key.categories.swiftstride": "Swift Stride",
   "key.swiftstride.dodge": "Dodge roll",
   "key.swiftstride.toggle_camera": "Toggle action camera",
-
   "swiftstride.configuration.title": "Swift Stride",
   "swiftstride.configuration.section.swiftstride.client.toml": "Camera",
   "swiftstride.configuration.section.swiftstride.client.toml.title": "Camera",
   "swiftstride.configuration.section.swiftstride.server.toml": "Movement and combat",
   "swiftstride.configuration.section.swiftstride.server.toml.title": "Movement and combat",
-
   "swiftstride.configuration.actionCameraOnByDefault": "Action camera on by default",
   "swiftstride.configuration.cameraDistance": "Camera distance",
   "swiftstride.configuration.turnSpeed": "Character turn speed",
@@ -16,7 +14,6 @@
   "swiftstride.configuration.showCrosshair": "Show aim dot",
   "swiftstride.configuration.rollAnimation": "Roll animation",
   "swiftstride.configuration.flashScreenEffect": "Perfect dodge screen effect",
-
   "swiftstride.configuration.run": "Run",
   "swiftstride.configuration.runSpeed": "Run speed",
   "swiftstride.configuration.groundAcceleration": "Ground acceleration",
@@ -40,5 +37,10 @@
   "swiftstride.configuration.slownessAmplifier": "Slowness amplifier",
   "swiftstride.configuration.projectileSpeedFactor": "Projectile speed factor",
   "swiftstride.configuration.damageMultiplier": "Damage multiplier",
-  "swiftstride.configuration.slowedEnemiesCannotAttack": "Slowed enemies cannot attack"
+  "swiftstride.configuration.slowedEnemiesCannotAttack": "Slowed enemies cannot attack",
+  "swiftstride.configuration.groundTurnRate": "Ground turn rate",
+  "swiftstride.configuration.airTurnRate": "Air turn rate",
+  "swiftstride.configuration.reverseBrake": "Reverse brake",
+  "swiftstride.configuration.groundMomentumDecay": "Ground momentum decay",
+  "swiftstride.configuration.airMomentumDecay": "Air momentum decay"
 }
