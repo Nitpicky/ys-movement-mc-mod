@@ -29,6 +29,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -97,7 +98,7 @@ public final class DodgeServer {
             s.airDodges++;
         }
         s.dodgeStart = now;
-        ComboServer.cancel(player);
+        NeoForge.EVENT_BUS.post(new com.nitpicky.swiftstride.api.DodgeEvent(player));
 
         float len = Mth.sqrt(dirX * dirX + dirZ * dirZ);
         if (len < 1.0E-4F || !Float.isFinite(len)) {

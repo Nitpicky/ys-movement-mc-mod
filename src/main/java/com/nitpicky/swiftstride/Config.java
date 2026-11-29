@@ -32,6 +32,10 @@ public final class Config {
     public static final ModConfigSpec.BooleanValue DOUBLE_JUMP_ENABLED;
     public static final ModConfigSpec.IntValue AIR_JUMPS;
     public static final ModConfigSpec.DoubleValue DOUBLE_JUMP_VELOCITY;
+    public static final ModConfigSpec.BooleanValue STEP_UP;
+    public static final ModConfigSpec.BooleanValue VARIABLE_JUMP;
+    public static final ModConfigSpec.DoubleValue HELD_JUMP_BOOST;
+    public static final ModConfigSpec.IntValue HELD_JUMP_TICKS;
     public static final ModConfigSpec.DoubleValue FALL_GRAVITY;
 
     // --- Dodge ---
@@ -53,12 +57,6 @@ public final class Config {
     public static final ModConfigSpec.DoubleValue FLASH_PROJECTILE_SPEED;
     public static final ModConfigSpec.DoubleValue FLASH_DAMAGE_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue FLASH_STOPS_ATTACKS;
-
-    public static final ModConfigSpec.BooleanValue SWORD_COMBO_ENABLED;
-    public static final ModConfigSpec.DoubleValue SWORD_DAMAGE_SCALE;
-    public static final ModConfigSpec.DoubleValue SWORD_REACH;
-    public static final ModConfigSpec.DoubleValue SWORD_ARC_DEGREES;
-    public static final ModConfigSpec.DoubleValue SWORD_LUNGE_SCALE;
 
     static {
         // Section renamed (run -> movement -> locomotion) so values from older builds don't override the new defaults.
@@ -91,6 +89,17 @@ public final class Config {
                 .defineInRange("airTurnRate", 12.0, 0.0, 180.0);
         AIR_MOMENTUM_DECAY = BUILDER.comment("Speed above run/sprint speed lost per tick in the air.")
                 .defineInRange("airMomentumDecay", 0.01, 0.0, 2.0);
+        BUILDER.pop();
+
+        BUILDER.push("stepAndJump");
+        STEP_UP = BUILDER.comment("Walk up one-block ledges like stairs instead of having to jump.")
+                .define("stepUp", true);
+        VARIABLE_JUMP = BUILDER.comment("A tap jumps the usual height; holding jump keeps pushing you up, to about twice as high.")
+                .define("variableJump", true);
+        HELD_JUMP_BOOST = BUILDER.comment("Upward speed added each tick while jump is held after take-off.")
+                .defineInRange("heldJumpBoost", 0.05, 0.0, 0.5);
+        HELD_JUMP_TICKS = BUILDER.comment("For how many ticks holding jump keeps boosting (the first tick after take-off doesn't count, so taps stay normal).")
+                .defineInRange("heldJumpTicks", 7, 0, 40);
         BUILDER.pop();
 
         BUILDER.push("doubleJump");
@@ -145,19 +154,6 @@ public final class Config {
                 .defineInRange("damageMultiplier", 1.5, 1.0, 10.0);
         FLASH_STOPS_ATTACKS = BUILDER.comment("Slowed enemies cannot damage the player until the effect ends.")
                 .define("slowedEnemiesCannotAttack", true);
-        BUILDER.pop();
-
-        BUILDER.comment("Sword combo: with a sword in the main hand and the action camera on, attack plays a",
-                "4-hit combo that hits everything in an arc in front and carries you forward.").push("swordCombo");
-        SWORD_COMBO_ENABLED = BUILDER.define("enabled", true);
-        SWORD_DAMAGE_SCALE = BUILDER.comment("Multiplies the sword's attack damage for every combo hit.")
-                .defineInRange("damageScale", 1.0, 0.0, 10.0);
-        SWORD_REACH = BUILDER.comment("How far the slashes reach, in blocks.")
-                .defineInRange("reach", 3.0, 1.0, 8.0);
-        SWORD_ARC_DEGREES = BUILDER.comment("Width of the slash arc in front of the player (the finisher hits all around).")
-                .defineInRange("arcDegrees", 140.0, 10.0, 360.0);
-        SWORD_LUNGE_SCALE = BUILDER.comment("How far each swing carries the player forward (0 = stand in place).")
-                .defineInRange("lungeScale", 1.0, 0.0, 3.0);
         BUILDER.pop();
     }
 

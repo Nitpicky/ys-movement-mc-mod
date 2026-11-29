@@ -1,10 +1,7 @@
 {
-  "item.swiftstride.spear": "Spear",
   "key.categories.swiftstride": "Swift Stride",
   "key.swiftstride.dodge": "Dodge roll",
   "key.swiftstride.toggle_camera": "Toggle action camera",
-  "key.swiftstride.lock_on": "Lock on / release target",
-  "message.swiftstride.lock_none": "No target in view",
   "swiftstride.configuration.title": "Swift Stride",
   "swiftstride.configuration.section.swiftstride.client.toml": "Camera",
   "swiftstride.configuration.section.swiftstride.client.toml.title": "Camera",
@@ -17,11 +14,6 @@
   "swiftstride.configuration.showCrosshair": "Show aim dot",
   "swiftstride.configuration.rollAnimation": "Roll animation",
   "swiftstride.configuration.cartoonAnimations": "Cartoon body animation",
-  "swiftstride.configuration.swordCombo": "Sword combo",
-  "swiftstride.configuration.damageScale": "Damage scale",
-  "swiftstride.configuration.reach": "Reach",
-  "swiftstride.configuration.arcDegrees": "Slash arc (degrees)",
-  "swiftstride.configuration.lungeScale": "Lunge distance",
   "swiftstride.configuration.flashScreenEffect": "Perfect dodge screen effect",
   "swiftstride.configuration.groundAcceleration": "Ground acceleration",
   "swiftstride.configuration.airAcceleration": "Air acceleration",
@@ -68,5 +60,9 @@
   "message.swiftstride.auto_follow_off": "Camera auto-follow: OFF",
   "swiftstride.configuration.cameraAutoFollowEnabled": "Camera auto-follow",
   "swiftstride.configuration.cameraAutoFollowSpeed": "Camera auto-follow speed",
-  "swiftstride.configuration.fadeCharacterWhenClose": "Fade character when camera is close"
+  "swiftstride.configuration.fadeCharacterWhenClose": "Fade character when camera is close",
+  "swiftstride.configuration.stepUp": "Step up one block",
+  "swiftstride.configuration.variableJump": "Hold jump to jump higher",
+  "swiftstride.configuration.heldJumpBoost": "Held jump boost",
+  "swiftstride.configuration.heldJumpTicks": "Held jump boost (ticks)"
 }

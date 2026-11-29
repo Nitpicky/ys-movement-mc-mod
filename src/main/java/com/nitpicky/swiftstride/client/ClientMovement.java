@@ -1,5 +1,8 @@
 package com.nitpicky.swiftstride.client;
 
+import com.nitpicky.swiftstride.api.ActionController;
+import com.nitpicky.swiftstride.api.SwiftStrideApi;
+import com.nitpicky.swiftstride.api.TargetProvider;
 import com.nitpicky.swiftstride.Config;
 import com.nitpicky.swiftstride.network.DodgePayload;
 import com.nitpicky.swiftstride.network.DoubleJumpPayload;
@@ -64,6 +67,9 @@ public final class ClientMovement {
     private static int forwardTapTimer;
     private static int noInputTicks;
     private static boolean wasJumpDown;
+    private static boolean wasOnGroundForJump;
+    /** Ticks since a ground jump took off, or -1 when not boosting. */
+    private static int heldJumpTick = -1;
 
     public static void register(IEventBus bus) {
         bus.addListener(ClientMovement::onMovementInput);
@@ -72,6 +78,16 @@ public final class ClientMovement {
     }
 
     /** Camera-relative movement input from the last tick, in world space (length 0..1). */
+    /** The first registered controller's velocity this tick, or null when none is steering. */
+    private static Vec3 actionVelocity(LocalPlayer player) {
+        Vec3 current = player.getDeltaMovement();
+        for (ActionController c : SwiftStrideApi.controllers()) {
+            Vec3 v = c.velocity(player, current);
+            if (v != null) return v;
+        }
+        return null;
+    }
+
     public static double wishX() {
         return wishX;
     }
@@ -117,11 +133,12 @@ public final class ClientMovement {
         boolean hasWish = wishX * wishX + wishZ * wishZ > 1.0E-4;
 
         if (camera) {
-            boolean locked = SwordComboClient.isAttacking() || SpearComboClient.isControlling();
+            boolean locked = actionVelocity(player) != null;
             if (hasWish && !locked) {
                 ActionCamera.setTargetFacing((float) (Mth.atan2(-wishX, wishZ) * RAD_TO_DEG));
             } else if (!hasWish && !locked && dodgeTicksLeft == 0) {
-                float lock = LockOn.yawToTarget(player, 1F);
+                TargetProvider tp = SwiftStrideApi.targetProvider();
+                float lock = tp == null ? Float.NaN : tp.yawToTarget(player, 1F);
                 if (!Float.isNaN(lock)) ActionCamera.setTargetFacing(lock); // stand facing the target
             }
             // For anything vanilla still handles (swimming, sneaking, ladders...) re-express the
@@ -173,20 +190,13 @@ public final class ClientMovement {
 
         boolean onGround = player.onGround();
 
-        Vec3 spearVel = SpearComboClient.isControlling() && dodgeTicksLeft == 0 ? SpearComboClient.velocity(player) : null;
-        if (spearVel != null) {
-            // The spear loop flies the player along its path (vault, kick-off, hang, dives).
-            velX = spearVel.x;
-            velZ = spearVel.z;
-            if (!Double.isNaN(spearVel.y)) vy = spearVel.y;
+        Vec3 actionVel = dodgeTicksLeft == 0 ? actionVelocity(player) : null;
+        if (actionVel != null) {
+            // Another mod's move (an attack, an aerial move) is steering: no input, no jumping.
+            velX = actionVel.x;
+            velZ = actionVel.z;
+            if (!Double.isNaN(actionVel.y)) vy = actionVel.y;
             input.jumping = false;
-        } else if (SwordComboClient.isAttacking() && dodgeTicksLeft == 0) {
-            // Locked into the swing: carried forward by the lunge, no steering, no jumping.
-            double lunge = SwordComboClient.lungeSpeed();
-            velX = SwordComboClient.dirX() * lunge;
-            velZ = SwordComboClient.dirZ() * lunge;
-            input.jumping = false;
-            if (!onGround) vy = Math.max(vy, -0.06); // hang in the air while swinging
         } else if (dodgeTicksLeft > 0) {
             int total = Config.DODGE_TICKS.get();
             double progress = 1.0 - (double) dodgeTicksLeft / total;
@@ -229,6 +239,7 @@ public final class ClientMovement {
             }
         }
 
+        if (actionVel == null) vy = heldJump(player, jumpDown, vy);
         player.setDeltaMovement(velX, vy, velZ);
         input.leftImpulse = 0F;
         // A tiny forward impulse (adds no real speed) stops vanilla from cancelling the sprint flag.
@@ -345,6 +356,22 @@ public final class ClientMovement {
         return hasWish && (mc.options.keySprint.isDown() || tapped);
     }
 
+    /** Holding jump after a ground take-off keeps pushing up for a few ticks; a tap gets the normal hop. */
+    private static double heldJump(LocalPlayer player, boolean jumpDown, double vy) {
+        boolean onGround = player.onGround();
+        if (wasOnGroundForJump && !onGround && vy > 0.2) heldJumpTick = 0; // vanilla just jumped us off the ground
+        wasOnGroundForJump = onGround;
+        if (heldJumpTick < 0) return vy;
+        heldJumpTick++;
+        if (!jumpDown || onGround || vy <= 0.0 || !Config.VARIABLE_JUMP.get()
+                || heldJumpTick > Config.HELD_JUMP_TICKS.get() + 1) {
+            heldJumpTick = -1;
+            return vy;
+        }
+        if (heldJumpTick < 2) return vy; // still could be a tap
+        return vy + Config.HELD_JUMP_BOOST.get();
+    }
+
     private static double tryAirJump(LocalPlayer player, double vy, double runSpeed) {
         if (!Config.DOUBLE_JUMP_ENABLED.get() || player.getAbilities().mayfly) return vy;
         if (airJumpsUsed >= Config.AIR_JUMPS.get()) return vy;
@@ -416,8 +443,7 @@ public final class ClientMovement {
         }
         dodgeInAir = !player.onGround();
         rollBrake = 1.0;
-        SwordComboClient.cancel(); // dodging cancels a swing
-        SpearComboClient.cancel();
+        for (ActionController c : SwiftStrideApi.controllers()) c.cancel(); // dodging cancels attacks
 
         double dx = wishX;
         double dz = wishZ;

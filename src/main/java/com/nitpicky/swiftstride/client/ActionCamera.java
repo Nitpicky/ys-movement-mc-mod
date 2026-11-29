@@ -1,5 +1,8 @@
 package com.nitpicky.swiftstride.client;
 
+import com.nitpicky.swiftstride.api.ActionController;
+import com.nitpicky.swiftstride.api.SwiftStrideApi;
+import com.nitpicky.swiftstride.api.TargetProvider;
 import com.nitpicky.swiftstride.ClientConfig;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
@@ -83,6 +86,16 @@ public final class ActionCamera {
     }
 
     /** Camera is on and the character is steered relative to it this frame. */
+    private static float lockYaw(LocalPlayer player, float partialTick) {
+        TargetProvider tp = SwiftStrideApi.targetProvider();
+        return tp == null ? Float.NaN : tp.yawToTarget(player, partialTick);
+    }
+
+    private static boolean controllerHandlesAttack(LocalPlayer player) {
+        for (ActionController c : SwiftStrideApi.controllers()) if (c.handlesAttack(player)) return true;
+        return false;
+    }
+
     public static boolean isDecoupled() {
         return active && decoupled;
     }
@@ -191,7 +204,7 @@ public final class ActionCamera {
             desiredRate = (float) follow * side * rampIn;
         }
         if (Math.abs(mouseDelta) > 0.01F) followRate = 0F;
-        float lockYaw = LockOn.yawToTarget(player, event.getPartialTick().getGameTimeDeltaPartialTick(true));
+        float lockYaw = lockYaw(player, event.getPartialTick().getGameTimeDeltaPartialTick(true));
         if (!Float.isNaN(lockYaw)) {
             // Locked on: the camera swings to keep the target ahead; the mouse doesn't turn it.
             cameraYaw -= mouseDelta;
@@ -203,8 +216,7 @@ public final class ActionCamera {
         }
 
         if (ClientConfig.FACE_CAMERA_ON_INTERACT.get() && mc.screen == null
-                && ((mc.options.keyAttack.isDown() && !SwordComboClient.handlesAttack(mc.player)
-                        && !SpearComboClient.handlesAttack(mc.player))
+                && ((mc.options.keyAttack.isDown() && !controllerHandlesAttack(mc.player))
                     || mc.options.keyUse.isDown())) {
             facing = nearestEquivalent(facing, cameraYaw);
             targetFacing = facing;
@@ -228,7 +240,7 @@ public final class ActionCamera {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || !isDecoupled() || event.getCamera().getEntity() != player) return;
-        if (swapped && LockOn.target() == null) {
+        if (swapped && Float.isNaN(lockYaw(player, 1F))) {
             // Mouse movement that arrived after the frame started still belongs to the camera.
             cameraYaw += player.getYRot() - cameraYaw;
         }
