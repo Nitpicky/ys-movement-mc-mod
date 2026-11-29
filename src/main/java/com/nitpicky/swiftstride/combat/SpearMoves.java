@@ -34,17 +34,17 @@ public final class SpearMoves {
     // Each loop is a tick quicker than the last, down to a fixed top speed. Loop 1 = first dive.
     /** Ticks on the target to press attack, from the moment you land. */
     public static int landTicks(int loop) {
-        return Math.max(4, 9 - loop);       // 8, 7, 6, 5, 4...
+        return Math.max(6, 9 - loop);       // 8, 7, 6, 6...
     }
 
     /** Ticks to be knocked back up to the top. */
     public static int bounceTicks(int loop) {
-        return Math.max(6, 10 - loop);      // 9, 8, 7, 6...
+        return Math.max(7, 10 - loop);      // 9, 8, 7, 7...
     }
 
     /** Ticks at the top of a bounce before you fall. */
     public static int loopHangTicks(int loop) {
-        return Math.max(2, 6 - loop);       // 5, 4, 3, 2...
+        return Math.max(4, 6 - loop);       // 5, 4, 4...
     }
 
     /** Testing: every spear hit deals exactly this much (0 = normal damage). */

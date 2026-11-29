@@ -210,6 +210,10 @@ public final class SpearComboClient {
         }
         if (phase != THRUST && (target == null || !target.isAlive() || target.isRemoved()
                 || target.distanceToSqr(player) > LOSE_TARGET_RANGE * LOSE_TARGET_RANGE)) {
+            // the path velocity can be several blocks a tick: don't fling the player when the target goes
+            Vec3 v = player.getDeltaMovement();
+            double h = Math.sqrt(v.x * v.x + v.z * v.z), hs = h > 0.25 ? 0.25 / h : 1.0;
+            player.setDeltaMovement(v.x * hs, Mth.clamp(v.y, -0.4, 0.2), v.z * hs);
             setPhase(FALL, 0);
             return;
         }
