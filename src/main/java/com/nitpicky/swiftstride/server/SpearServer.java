@@ -84,8 +84,7 @@ public final class SpearServer {
             }
             case SpearMoves.VAULT -> s.airborne = true;
             case SpearMoves.LAUNCH -> landHit(player, s, targetId, SpearMoves.VAULT_DAMAGE, false, now);
-            case SpearMoves.LANDED -> landHit(player, s, targetId,
-                    step == 1 ? SpearMoves.DIVE_PERFECT_DAMAGE : SpearMoves.DIVE_DAMAGE, step == 1, now);
+            case SpearMoves.LANDED -> landHit(player, s, targetId, SpearMoves.DIVE_DAMAGE, false, now);
             default -> {}
         }
         if (phase != SpearMoves.NONE && phase != SpearMoves.THRUST) s.airborne = true;
@@ -168,7 +167,8 @@ public final class SpearServer {
 
     private static boolean damage(ServerPlayer player, LivingEntity target, DamageSource source, ItemStack stack,
                                   float amount, ServerLevel level) {
-        float dmg = EnchantmentHelper.modifyDamage(level, stack, target, source, amount);
+        float dmg = SpearMoves.TEST_DAMAGE > 0F ? SpearMoves.TEST_DAMAGE
+                : EnchantmentHelper.modifyDamage(level, stack, target, source, amount);
         target.invulnerableTime = 0;
         if (!target.hurt(source, dmg)) return false;
         EnchantmentHelper.doPostAttackEffects(level, target, source);

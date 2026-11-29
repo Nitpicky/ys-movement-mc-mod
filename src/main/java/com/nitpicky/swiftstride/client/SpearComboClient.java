@@ -40,7 +40,6 @@ public final class SpearComboClient {
     private static int step;
     private static boolean queued;
     private static int recovery;
-    private static boolean lastPerfect;
     /** Dives landed in this loop, 1 on the first. */
     private static int loops;
     private static double dirX, dirZ;
@@ -100,18 +99,13 @@ public final class SpearComboClient {
             case THRUST -> {
                 if (t >= 2) queued = true;
             }
-            case HANG -> {
-                lastPerfect = false;
-                startDive(player);
+            case LAUNCH -> {
+                if (t >= LAUNCH_TICKS - HANG_EARLY) queued = true; // dives as soon as it reaches the top
             }
-            case LANDED -> {
-                int off = Math.abs(t - BEAT_TICK);
-                if (off <= SpearMoves.beatWindow(loops)) {
-                    lastPerfect = off <= BEAT_PERFECT;
-                    startBounce(player);
-                } else {
-                    fail(player); // too early
-                }
+            case HANG -> startDive(player);
+            case LANDED -> startBounce(player);
+            case BOUNCE -> {
+                if (t >= SpearMoves.bounceTicks(loops) - LOOP_HANG_EARLY) queued = true;
             }
             default -> {}
         }
@@ -186,8 +180,8 @@ public final class SpearComboClient {
     }
 
     private static void startBounce(LocalPlayer player) {
-        bounce = kickPoint(player, BOUNCE_UP + (lastPerfect ? 1.0 : 0.0), BOUNCE_BACK);
-        setPhase(BOUNCE, lastPerfect ? 1 : 0);
+        bounce = kickPoint(player, BOUNCE_UP, BOUNCE_BACK);
+        setPhase(BOUNCE, loops);
     }
 
     private static void fail(LocalPlayer player) {
@@ -232,22 +226,27 @@ public final class SpearComboClient {
                 if (t >= VAULT_TICKS) startLaunch(player); // the vault's landing hit is sent with LAUNCH
             }
             case LAUNCH -> {
-                if (t >= LAUNCH_TICKS) setPhase(HANG, 0);
+                if (t >= LAUNCH_TICKS) {
+                    if (queued) startDive(player);
+                    else setPhase(HANG, 0);
+                }
             }
-            case HANG -> {
-                if (t >= HANG_TICKS) setPhase(FALL, 0);
+            case HANG -> { // step 0: the first hang, otherwise the loop it follows
+                if (t >= (step == 0 ? HANG_TICKS : SpearMoves.loopHangTicks(step))) setPhase(FALL, 0);
             }
             case DIVE -> {
                 if (t >= DIVE_TICKS || player.position().distanceToSqr(top(target)) < 0.36) {
-                    setPhase(LANDED, lastPerfect ? 1 : 0);
+                    setPhase(LANDED, loops + 1);
                 }
             }
             case LANDED -> {
-                if (t == BEAT_TICK) SpearSounds.beat(player.level(), player, loops);
-                if (t > BEAT_TICK + SpearMoves.beatWindow(loops)) fail(player); // missed the beat
+                if (t >= SpearMoves.landTicks(loops)) fail(player); // slipped off
             }
             case BOUNCE -> {
-                if (t >= BOUNCE_UP_TICKS + APEX_TICKS) startDive(player);
+                if (t >= SpearMoves.bounceTicks(loops)) {
+                    if (queued) startDive(player);
+                    else setPhase(HANG, loops);
+                }
             }
             default -> {}
         }
@@ -279,7 +278,7 @@ public final class SpearComboClient {
                 return lerp(from, hang, e).subtract(pos);
             }
             case HANG -> {
-                return hang.add(0, 0.04 * Math.sin(t * 0.8), 0).subtract(pos);
+                return (step == 0 ? hang : bounce).add(0, 0.04 * Math.sin(t * 0.8), 0).subtract(pos);
             }
             case DIVE -> {
                 double k = Math.min(1.0, (double) k1 / DIVE_TICKS);
@@ -289,12 +288,9 @@ public final class SpearComboClient {
                 return top(target).subtract(pos);
             }
             case BOUNCE -> {
-                if (t < BOUNCE_UP_TICKS) {
-                    double k = Math.min(1.0, (double) k1 / BOUNCE_UP_TICKS);
-                    double e = 1 - (1 - k) * (1 - k);
-                    return lerp(from, bounce, e).subtract(pos);
-                }
-                return bounce.subtract(pos);
+                double k = Math.min(1.0, (double) k1 / SpearMoves.bounceTicks(loops));
+                double e = 1 - (1 - k) * (1 - k);
+                return lerp(from, bounce, e).subtract(pos);
             }
             default -> {
                 return null;

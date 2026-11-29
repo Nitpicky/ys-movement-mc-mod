@@ -358,7 +358,7 @@ public final class CartoonAnimator {
             case com.nitpicky.swiftstride.combat.SpearMoves.LAUNCH, com.nitpicky.swiftstride.combat.SpearMoves.BOUNCE -> {
                 int up = phase == com.nitpicky.swiftstride.combat.SpearMoves.LAUNCH
                         ? com.nitpicky.swiftstride.combat.SpearMoves.LAUNCH_TICKS
-                        : com.nitpicky.swiftstride.combat.SpearMoves.BOUNCE_UP_TICKS;
+                        : com.nitpicky.swiftstride.combat.SpearMoves.bounceTicks(Math.max(1, step));
                 if (age < up) {
                     float b = bump(age / up);
                     o.pivRx = -0.45F * b - 0.1F; o.armLRz = 1.0F; o.armLRx = -0.3F; o.armRRx = -2.6F;
@@ -377,7 +377,7 @@ public final class CartoonAnimator {
             }
             case com.nitpicky.swiftstride.combat.SpearMoves.LANDED -> {
                 float imp = 1F - ease(age / 2.8F);
-                float beat = Mth.clamp(age / com.nitpicky.swiftstride.combat.SpearMoves.BEAT_TICK, 0F, 1F);
+                float beat = Mth.clamp(age / com.nitpicky.swiftstride.combat.SpearMoves.landTicks(Math.max(1, step)), 0F, 1F);
                 o.pivY = -4F * imp - 1.2F * beat; o.pivRx = 0.25F; o.armRRx = -0.6F; o.spearTipUp = -1.35F;
                 o.armLRx = -0.3F; o.armLRz = 0.7F; o.legLRx = -1.0F; o.legRRx = -0.7F;
                 o.legLRz = 0.2F; o.legRRz = -0.2F;
