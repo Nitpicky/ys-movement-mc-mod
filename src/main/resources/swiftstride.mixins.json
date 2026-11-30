@@ -5,7 +5,9 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "PlayerModelMixin",
-    "ItemInHandLayerMixin"
+    "ItemInHandLayerMixin",
+    "CameraMixin",
+    "GameRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

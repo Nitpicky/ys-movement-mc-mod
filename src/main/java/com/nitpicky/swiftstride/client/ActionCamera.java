@@ -10,7 +10,13 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -20,6 +26,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent.ComputeFov;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 
 /**
@@ -74,6 +81,25 @@ public final class ActionCamera {
     private static CameraType previousCameraType = CameraType.FIRST_PERSON;
     private static boolean pendingDefaultEnable;
 
+    // ---- aiming from the crosshair
+    /** How far the crosshair ray looks for something to aim at. */
+    private static final double AIM_RANGE = 96.0;
+    private static final float RAD_TO_DEG = (float) (180.0 / Math.PI);
+    /** Camera position relative to the player's eyes, from the last frame (the pick runs before this frame's camera). */
+    private static Vec3 cameraOffset;
+    private static Vec3 aimOrigin = Vec3.ZERO, aimDir = new Vec3(0, 0, 1), aimPoint = Vec3.ZERO;
+    private static float aimYaw, aimPitch;
+    private static boolean aimValid;
+    /** The block under the crosshair, seen from the camera (may be out of reach or hidden from the eyes). */
+    private static BlockHitResult crosshairBlock;
+    private static float swapYaw;
+    private static boolean tickSwapped;
+    private static float tickSavedPitch;
+
+    // ---- building zoom
+    private static float zoomK;
+    private static long lastBuildNanos;
+
     public static void register(IEventBus bus) {
         bus.addListener(ActionCamera::onRenderFramePre);
         bus.addListener(ActionCamera::onRenderFramePost);
@@ -83,6 +109,9 @@ public final class ActionCamera {
         bus.addListener(ActionCamera::onLogin);
         bus.addListener(ActionCamera::onLogout);
         bus.addListener(ActionCamera::onRenderGui);
+        bus.addListener(ActionCamera::onFov);
+        bus.addListener(ActionCamera::onClientTickPre);
+        bus.addListener(ActionCamera::onClientTickPost);
     }
 
     /** Camera is on and the character is steered relative to it this frame. */
@@ -218,7 +247,7 @@ public final class ActionCamera {
         if (ClientConfig.FACE_CAMERA_ON_INTERACT.get() && mc.screen == null
                 && ((mc.options.keyAttack.isDown() && !controllerHandlesAttack(mc.player))
                     || mc.options.keyUse.isDown())) {
-            facing = nearestEquivalent(facing, cameraYaw);
+            facing = nearestEquivalent(facing, aimFix() && aimValid ? aimYaw : cameraYaw);
             targetFacing = facing;
         } else {
             float maxStep = (float) (ClientConfig.TURN_SPEED.get() * dt);
@@ -226,13 +255,23 @@ public final class ActionCamera {
             facing += Mth.clamp(diff, -maxStep, maxStep);
         }
 
-        // Aim the pick ray down the centre of the screen until the camera is set up.
-        player.setYRot(cameraYaw);
-        player.yRotO = cameraYaw;
+        updateZoom(mc, player, dt, nanos);
+
+        // Aim the pick ray at what the crosshair shows until the camera is set up: from the eyes
+        // to the point the camera's centre ray hits, so blocks, entities and items line up with it.
         realPitch = player.getXRot();
-        float camPitch = cameraPitch();
-        player.setXRot(camPitch);
-        player.xRotO = camPitch;
+        float pt = event.getPartialTick().getGameTimeDeltaPartialTick(true);
+        computeAim(player, pt);
+        float pickYaw = cameraYaw, pickPitch = cameraPitch();
+        if (aimFix() && aimValid) {
+            pickYaw = aimYaw;
+            pickPitch = aimPitch;
+        }
+        swapYaw = pickYaw;
+        player.setYRot(pickYaw);
+        player.yRotO = pickYaw;
+        player.setXRot(pickPitch);
+        player.xRotO = pickPitch;
         swapped = true;
     }
 
@@ -242,7 +281,7 @@ public final class ActionCamera {
         if (player == null || !isDecoupled() || event.getCamera().getEntity() != player) return;
         if (swapped && Float.isNaN(lockYaw(player, 1F))) {
             // Mouse movement that arrived after the frame started still belongs to the camera.
-            cameraYaw += player.getYRot() - cameraYaw;
+            cameraYaw += player.getYRot() - swapYaw;
         }
         event.setYaw(cameraYaw);
         event.setPitch(cameraPitch());
@@ -280,7 +319,7 @@ public final class ActionCamera {
     private static void onCameraDistance(CalculateDetachedCameraDistanceEvent event) {
         if (!active || event.isCameraFlipped()) return;
         float scale = Math.max(0.05F, event.getEntityScalingFactor());
-        float desired = ClientConfig.CAMERA_DISTANCE.get().floatValue() * scale;
+        float desired = Mth.lerp(zoomK, ClientConfig.CAMERA_DISTANCE.get().floatValue(), ClientConfig.BUILD_ZOOM_DISTANCE.get().floatValue()) * scale;
 
         Camera camera = event.getCamera();
         float target = clipDistance(camera, desired);
@@ -381,6 +420,135 @@ public final class ActionCamera {
         int cx = event.getGuiGraphics().guiWidth() / 2;
         int cy = event.getGuiGraphics().guiHeight() / 2;
         event.getGuiGraphics().fill(cx - 1, cy - 1, cx + 1, cy + 1, 0xC0FFFFFF);
+    }
+
+    // ------------------------------------------------------------------ aiming
+
+    private static boolean aimFix() {
+        return ClientConfig.AIM_FROM_CROSSHAIR.get();
+    }
+
+    /**
+     * Casts the camera's centre ray (from where the camera was last frame, relative to the eyes)
+     * and works out the yaw and pitch from the eyes to whatever it hits.
+     */
+    private static void computeAim(LocalPlayer player, float pt) {
+        Minecraft mc = Minecraft.getInstance();
+        aimValid = false;
+        crosshairBlock = null;
+        if (mc.level == null) return;
+        Vec3 eye = player.getEyePosition(pt);
+        Vec3 origin = cameraOffset == null ? eye : eye.add(cameraOffset);
+        Vec3 dir = Vec3.directionFromRotation(cameraPitch(), cameraYaw);
+        Vec3 end = origin.add(dir.scale(AIM_RANGE));
+        BlockHitResult block = mc.level.clip(new ClipContext(origin, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        Vec3 hit = block.getType() == HitResult.Type.MISS ? end : block.getLocation();
+        EntityHitResult entity = ProjectileUtil.getEntityHitResult(player, origin, hit,
+                new AABB(origin, hit).inflate(1.0), e -> e != player && !e.isSpectator() && e.isPickable(),
+                origin.distanceToSqr(hit));
+        if (entity != null) hit = entity.getLocation();
+        else if (block.getType() == HitResult.Type.BLOCK) crosshairBlock = block;
+        aimOrigin = origin;
+        aimDir = dir;
+        aimPoint = hit;
+        Vec3 to = hit.subtract(eye);
+        // Something right at (or behind) the eyes: aim straight down the camera ray instead.
+        if (to.dot(dir) < 0.5) to = dir;
+        double horiz = Math.sqrt(to.x * to.x + to.z * to.z);
+        aimYaw = nearestEquivalent(cameraYaw, (float) (Mth.atan2(-to.x, to.z) * RAD_TO_DEG));
+        aimPitch = Mth.clamp((float) (-Mth.atan2(to.y, horiz) * RAD_TO_DEG), -90F, 90F);
+        aimValid = true;
+    }
+
+    /** Where the camera's centre ray starts and points, and what it hits; valid while decoupled. */
+    public static Vec3 aimOrigin() { return aimOrigin; }
+    public static Vec3 aimDir() { return aimDir; }
+    public static Vec3 aimPoint() { return aimPoint; }
+    public static BlockHitResult crosshairBlock() { return crosshairBlock; }
+
+    /**
+     * Item use, bow release and anything else the game does during a tick reads the player's real
+     * rotation (and sends it to the server). While you attack or use something, that rotation is
+     * the crosshair aim for the tick, then goes back to the character's facing.
+     */
+    private static void onClientTickPre(ClientTickEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        tickSwapped = false;
+        if (player == null || !isDecoupled() || swapped || !aimFix() || !aimValid || mc.screen != null) return;
+        boolean interacting = player.isUsingItem() || mc.options.keyUse.isDown()
+                || (mc.options.keyAttack.isDown() && !controllerHandlesAttack(player));
+        if (!interacting) return;
+        tickSavedPitch = player.getXRot();
+        facing = nearestEquivalent(facing, aimYaw);
+        targetFacing = facing;
+        player.setYRot(aimYaw);
+        player.yRotO = aimYaw;
+        player.setXRot(aimPitch);
+        player.xRotO = aimPitch;
+        tickSwapped = true;
+    }
+
+    private static void onClientTickPost(ClientTickEvent.Post event) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (!tickSwapped || player == null) return;
+        tickSwapped = false;
+        player.setXRot(tickSavedPitch);
+        player.xRotO = tickSavedPitch;
+        applyFacing(player);
+    }
+
+    // ------------------------------------------------------------------ shoulder and building zoom
+
+    private static void updateZoom(Minecraft mc, LocalPlayer player, float dt, long nanos) {
+        ClientConfig.BuildZoom mode = ClientConfig.BUILD_ZOOM.get();
+        boolean holdingBlock = player.getMainHandItem().getItem() instanceof BlockItem;
+        if (mc.screen == null && mc.hitResult instanceof BlockHitResult bh && bh.getType() == HitResult.Type.BLOCK
+                && (mc.options.keyAttack.isDown() || (holdingBlock && mc.options.keyUse.isDown()))) {
+            lastBuildNanos = nanos;
+        }
+        boolean want = switch (mode) {
+            case OFF -> false;
+            case HOLDING_BLOCK -> holdingBlock;
+            case AFTER_BUILDING -> lastBuildNanos != 0 && (nanos - lastBuildNanos) / 1.0E9 < ClientConfig.BUILD_ZOOM_HOLD.get();
+        };
+        float k = 1F - (float) Math.exp(-dt * ClientConfig.BUILD_ZOOM_SPEED.get());
+        zoomK += ((want ? 1F : 0F) - zoomK) * k;
+    }
+
+    private static void onFov(ComputeFov event) {
+        if (!isDecoupled() || zoomK < 1.0E-3) return;
+        float scale = Mth.lerp(zoomK, 1F, ClientConfig.BUILD_ZOOM_FOV.get().floatValue());
+        event.setFOV(event.getFOV() * scale);
+    }
+
+    /**
+     * Called at the end of camera setup: slides the camera over the shoulder (and up), stopping
+     * short of walls, and remembers where it ended up relative to the eyes for next frame's aim.
+     * Returns the new position, or null to leave it.
+     */
+    public static Vec3 shoulderPosition(Camera camera, Entity entity, float pt) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!isDecoupled() || entity != mc.player || mc.level == null || mc.options.getCameraType() != CameraType.THIRD_PERSON_BACK) {
+            cameraOffset = null;
+            return null;
+        }
+        Vec3 pos = camera.getPosition();
+        float side = Mth.lerp(zoomK, ClientConfig.SHOULDER_OFFSET.get().floatValue(), ClientConfig.BUILD_ZOOM_SHOULDER.get().floatValue());
+        float up = ClientConfig.SHOULDER_HEIGHT.get().floatValue();
+        Vector3f left = camera.getLeftVector();
+        Vec3 shift = new Vec3(-left.x() * side, up, -left.z() * side);
+        Vec3 target = pos.add(shift);
+        double len = shift.length();
+        if (len > 1.0E-3) {
+            HitResult hit = mc.level.clip(new ClipContext(pos, target.add(shift.scale(0.25 / len)), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, entity));
+            if (hit.getType() != HitResult.Type.MISS) {
+                double d = Math.max(0.0, pos.distanceTo(hit.getLocation()) - 0.25);
+                target = pos.add(shift.scale(d / len));
+            }
+        }
+        cameraOffset = target.subtract(((LocalPlayer) entity).getEyePosition(pt));
+        return target;
     }
 
     /** Camera pitch: where you aim plus the elevation offset, so the camera sits above the character. */

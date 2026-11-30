@@ -11,10 +11,51 @@ public final class ClientConfig {
             .define("actionCameraOnByDefault", true);
     public static final ModConfigSpec.DoubleValue CAMERA_DISTANCE = BUILDER
             .comment("Distance of the action camera behind the player (vanilla third person is 4).")
-            .defineInRange("cameraDistance", 6.5, 1.0, 16.0);
+            .defineInRange("shoulderCameraDistance", 3.4, 1.0, 16.0);
     public static final ModConfigSpec.DoubleValue CAMERA_ELEVATION = BUILDER
-            .comment("Degrees the camera looks down past where you aim, which lifts it above the character.")
-            .defineInRange("cameraElevation", 12.0, 0.0, 45.0);
+            .comment("Degrees the camera looks down past where you aim, which lifts it above the character. 0 = level, like a shooter.")
+            .defineInRange("cameraElevationDegrees", 0.0, 0.0, 45.0);
+    public static final ModConfigSpec.DoubleValue SHOULDER_OFFSET = BUILDER
+            .comment("Blocks the camera sits to the side of the character, over its shoulder. Positive = right shoulder, negative = left, 0 = centred.")
+            .defineInRange("shoulderOffset", 0.75, -2.0, 2.0);
+    public static final ModConfigSpec.DoubleValue SHOULDER_HEIGHT = BUILDER
+            .comment("Blocks the camera sits above the character's eyes.")
+            .defineInRange("shoulderHeight", 0.35, -1.0, 3.0);
+    public static final ModConfigSpec.BooleanValue AIM_FROM_CROSSHAIR = BUILDER
+            .comment("Breaking, placing, using items and shooting all aim at what the crosshair shows, not along the character's own facing.")
+            .define("aimFromCrosshair", true);
+
+    public enum CursorMode { CROSSHAIR, SNAP, SMART }
+    public static final ModConfigSpec.EnumValue<CursorMode> CURSOR_MODE = BUILDER
+            .comment("Which block you break or place when the crosshair is on nothing in reach. The block under the crosshair always wins when it is in reach.",
+                    "CROSSHAIR: nothing, like vanilla. SNAP: the block in reach closest to the crosshair. SMART: Terraria-style, along a line from you toward the crosshair (placing builds bridges and stairs toward it).")
+            .defineEnum("cursorMode", CursorMode.SMART);
+    public static final ModConfigSpec.DoubleValue SNAP_ANGLE = BUILDER
+            .comment("Degrees from the crosshair a block may be for SNAP to pick it.")
+            .defineInRange("snapAngle", 14.0, 1.0, 45.0);
+    public static final ModConfigSpec.DoubleValue SMART_WIDTH = BUILDER
+            .comment("Blocks either side of the SMART line that still count when breaking.")
+            .defineInRange("smartCursorWidth", 0.45, 0.0, 1.0);
+
+    public enum BuildZoom { OFF, HOLDING_BLOCK, AFTER_BUILDING }
+    public static final ModConfigSpec.EnumValue<BuildZoom> BUILD_ZOOM = BUILDER
+            .comment("When the camera moves in for building. HOLDING_BLOCK: while a block is in your main hand. AFTER_BUILDING: for a moment after you place or break.")
+            .defineEnum("buildZoom", BuildZoom.HOLDING_BLOCK);
+    public static final ModConfigSpec.DoubleValue BUILD_ZOOM_DISTANCE = BUILDER
+            .comment("Camera distance while zoomed for building.")
+            .defineInRange("buildZoomDistance", 2.0, 0.5, 16.0);
+    public static final ModConfigSpec.DoubleValue BUILD_ZOOM_SHOULDER = BUILDER
+            .comment("Shoulder offset while zoomed for building (same sign rule as shoulderOffset).")
+            .defineInRange("buildZoomShoulder", 0.55, -2.0, 2.0);
+    public static final ModConfigSpec.DoubleValue BUILD_ZOOM_FOV = BUILDER
+            .comment("Field of view multiplier while zoomed for building (1 = unchanged).")
+            .defineInRange("buildZoomFovScale", 0.86, 0.3, 1.5);
+    public static final ModConfigSpec.DoubleValue BUILD_ZOOM_HOLD = BUILDER
+            .comment("Seconds the AFTER_BUILDING zoom stays in after your last place or break.")
+            .defineInRange("buildZoomHoldSeconds", 1.5, 0.0, 10.0);
+    public static final ModConfigSpec.DoubleValue BUILD_ZOOM_SPEED = BUILDER
+            .comment("How fast the building zoom eases in and out.")
+            .defineInRange("buildZoomSpeed", 6.0, 0.5, 30.0);
     public static final ModConfigSpec.BooleanValue CAMERA_AUTO_FOLLOW_ENABLED = BUILDER
             .comment("Let the camera swing in behind you on its own while you run. Also toggled in game with the 'Toggle camera auto-follow' key.")
             .define("cameraAutoFollowEnabled", true);

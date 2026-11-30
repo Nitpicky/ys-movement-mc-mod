@@ -9,7 +9,7 @@ A NeoForge mod for Minecraft 1.21.1 that gives the player fast, responsive actio
 - **Perfect dodge (Flash Move)**: dodge right as an attack is about to land and time slows for nearby enemies. They are nearly frozen, can't hit you, projectiles crawl, and your hits do bonus damage. It triggers when a hit would have landed during the timing window, or when you dodge while a projectile is on course, a bow is drawn at you, a creeper is about to blow, or an enemy is in melee reach.
 - **Double jump**: jump again in mid-air, and steer the second jump in any direction. It resets fall damage. Falls are a little heavier than vanilla for a punchier jump arc. Off for players who can fly.
 - **Step up and held jump**: you walk up one-block ledges like stairs instead of having to jump. A tap of jump is the usual hop; holding it keeps pushing you up, to about twice as high. Both can be turned off in the config.
-- **Action camera**: a third-person follow camera. The camera sits above and behind you and swings in behind you as you run when you leave the mouse alone. The mouse orbits it, you run relative to the camera, and the character turns to face where it runs. Walls ease the camera in and out smoothly, and your character fades out if the camera gets pushed in close. When you attack, mine or use an item, the character turns to face the camera direction, and you hit what is at the centre of the screen.
+- **Action camera**: an over-the-shoulder third-person camera. The mouse orbits it, you run relative to the camera, and the character turns to face where it runs; it swings in behind you as you run when you leave the mouse alone. Walls ease the camera in and out smoothly, and your character fades out if the camera gets pushed in close. Breaking, placing, using items and shooting all aim at what the crosshair shows. When the crosshair is on nothing in reach, a smart cursor (Terraria-style) picks the block along a line from you toward it, so placing builds bridges and stairs out toward where you look. Holding a block zooms the camera in for building.
 
 ## Controls
 
@@ -29,7 +29,7 @@ Pressing F5 also leaves the action camera.
 
 Open Mods > Swift Stride > Config in game, or edit the files directly:
 
-- `config/swiftstride-client.toml`: camera distance, turn speed, aim dot, roll animation, screen effect.
+- `config/swiftstride-client.toml`: camera distance, shoulder offset (negative for the left shoulder), elevation, aim from crosshair, cursor mode (CROSSHAIR, SNAP, SMART), building zoom (OFF, HOLDING_BLOCK, AFTER_BUILDING), turn speed, aim dot, roll animation, screen effect.
 - `<world>/serverconfig/swiftstride-server.toml`: run speed, acceleration, dodge timing, i-frames, perfect dodge window and strength, step up, held jump, double jump. On a server this is set by the server and synced to every player.
 
 ## For other mods
