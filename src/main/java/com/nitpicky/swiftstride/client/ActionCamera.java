@@ -460,6 +460,37 @@ public final class ActionCamera {
         aimValid = true;
     }
 
+    private static boolean pickSwapped;
+    private static float pickSavedYaw, pickSavedYawO, pickSavedPitch, pickSavedPitchO;
+
+    /** Before any pick: look from the eyes at the crosshair point, whatever the rotation is right now. */
+    public static void beforePick(float pt) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        pickSwapped = false;
+        if (player == null || !isDecoupled() || !aimFix()) return;
+        computeAim(player, pt);
+        if (!aimValid) return;
+        pickSavedYaw = player.getYRot();
+        pickSavedYawO = player.yRotO;
+        pickSavedPitch = player.getXRot();
+        pickSavedPitchO = player.xRotO;
+        player.setYRot(aimYaw);
+        player.yRotO = aimYaw;
+        player.setXRot(aimPitch);
+        player.xRotO = aimPitch;
+        pickSwapped = true;
+    }
+
+    public static void afterPick() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (!pickSwapped || player == null) return;
+        pickSwapped = false;
+        player.setYRot(pickSavedYaw);
+        player.yRotO = pickSavedYawO;
+        player.setXRot(pickSavedPitch);
+        player.xRotO = pickSavedPitchO;
+    }
+
     /** Where the camera's centre ray starts and points, and what it hits; valid while decoupled. */
     public static Vec3 aimOrigin() { return aimOrigin; }
     public static Vec3 aimDir() { return aimDir; }
